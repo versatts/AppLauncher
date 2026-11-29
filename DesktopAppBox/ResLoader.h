@@ -10,8 +10,7 @@
 struct LoadedIconItem
 {
 	int index = 0;                          // 在 DLL 中的順序索引 (0, 1, 2...)
-	WORD resourceId = 0;                    // 若為數字 ID，記錄其資源 ID
-	std::wstring resourceName;              // 若為字串名稱，記錄其名稱
+	std::string dllName;              // dll name
 	ID3D11ShaderResourceView* pSRV = nullptr;
 	UINT width = 0;
 	UINT height = 0;

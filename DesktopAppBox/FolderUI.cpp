@@ -531,63 +531,47 @@ GridLayout FolderUI::CalcGridLayout(bool bShowText, size_t itemCount)
 
             // ==================== 新增的字體選擇設定區域 ====================
             ImGui::Spacing();
-            ImGui::TextDisabled("字體設定");
+            ImGui::SeparatorText("字體設定");
 
             static FontPreview s_fontPreview;
             static bool s_needRefreshPreview = true; // 首次開啟時自動生成一次
 
+            ImVec2 pos0 = ImGui::GetCursorPos();
+            pos0.x += (ImGui::GetStyle().ItemSpacing.x + 200);
             // 1. 選擇字體下拉框
             if (!gCfg.m_vSystemFonts.empty())
             {
-                const char* current_item = (gCfg.m_nCurrentFontIndex >= 0 && gCfg.m_nCurrentFontIndex < (int)gCfg.m_vSystemFonts.size())
-                    ? gCfg.m_vSystemFonts[gCfg.m_nCurrentFontIndex].c_str()
-                    : "請選擇字體...";
-
-                if (ImGui::BeginCombo("選擇字體", current_item))
+                ImGui::SetNextItemWidth(200);
+                if (CustomUI::Combo2("選擇字體", gCfg.m_sEnFont, gCfg.m_vSystemFonts))
                 {
-                    for (int n = 0; n < (int)gCfg.m_vSystemFonts.size(); n++)
-                    {
-                        bool is_selected = (gCfg.m_nCurrentFontIndex == n);
-                        if (ImGui::Selectable(gCfg.m_vSystemFonts[n].c_str(), is_selected))
-                        {
-                            gCfg.m_nCurrentFontIndex = n;
-                            gCfg.m_sEnFont = gCfg.m_vSystemFonts[n];
-                            s_needRefreshPreview = true;
-                        }
-                        if (is_selected) ImGui::SetItemDefaultFocus();
-                    }
-                    ImGui::EndCombo();
+                    s_needRefreshPreview = true;
                 }
             }
 
             // 2. 字號、粗體、斜體控制項（任一項被修改就觸發刷新）
-            if (ImGui::SliderInt("字號大小", &gCfg.m_nFontSize, 8, 72, "%d px"))
+            ImGui::SetNextItemWidth(200);
+            if (ImGui::SliderInt("##fontsize", &gCfg.m_nFontSize, 8, 72, "%d px"))
                 s_needRefreshPreview = true;
 
+            ImGui::SetNextItemWidth(200);
             if (ImGui::Checkbox("粗體 (Bold)", &gCfg.m_bFontBold))
                 s_needRefreshPreview = true;
-            //ImGui::SameLine();
-            //if (ImGui::Checkbox("斜體 (Italic)", &gCfg.m_bFontItalic))
-            //    s_needRefreshPreview = true;
+
+            ImVec2 pos1 = ImGui::GetCursorPos();
+            pos1.x += (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x);
+            pos1.y -= ImGui::GetStyle().ItemSpacing.y;
+
 
             // 3. 自動重建並展示預覽圖片
             if (s_needRefreshPreview && !gCfg.m_sEnFont.empty())
             {
                 s_needRefreshPreview = false;
-                //s_fontPreview.CreatePreviewUTF8(
-                //    theApp.g_pd3dDevice,
-                //    gCfg.m_sEnFont,
-                //    gCfg.m_nFontSize,
-                //    u8"字體預覽 Preview 0123",
-                //    gCfg.m_bFontBold,
-                //    gCfg.m_bFontItalic
-                //);
 
                 s_fontPreview.CreatePreviewW(
                     theApp.g_pd3dDevice,
                     gCfg.m_sEnFont,
                     gCfg.m_nFontSize,
-                    _T("字體預覽 Preview 0123"),
+                    _T("字體預覽 \n Preview 0123"),
                     gCfg.m_bFontBold,
                     gCfg.m_bFontItalic
                 );
@@ -595,7 +579,8 @@ GridLayout FolderUI::CalcGridLayout(bool bShowText, size_t itemCount)
 
             if (s_fontPreview.pTexture)
             {
-                ImGui::BeginChild("FontPreviewBox", ImVec2(0, 88), true, ImGuiWindowFlags_HorizontalScrollbar);
+                ImGui::SetCursorPos(pos0);
+                ImGui::BeginChild("FontPreviewBox", ImVec2(pos1.x - pos0.x, pos1.y - pos0.y), true, ImGuiWindowFlags_HorizontalScrollbar);
                 ImGui::Image((ImTextureID)s_fontPreview.pTexture, s_fontPreview.texSize);
                 ImGui::EndChild();
             }
@@ -614,7 +599,7 @@ GridLayout FolderUI::CalcGridLayout(bool bShowText, size_t itemCount)
             {
                 ::PostMessage(g_hwnd, WM_CLOSE, 1, 0);
             }
-            ImGui::SameLine();
+            
             if (ImGui::Button("打开目录", ImVec2(120, 0)))
             {
                 OpenCurrentExeDirectory();
@@ -631,7 +616,7 @@ GridLayout FolderUI::CalcGridLayout(bool bShowText, size_t itemCount)
             ImGui::Separator();
 
             auto& g_ShellIcons = gRes.m_vSysIcon;
-            float iconSize = 48.0f;
+            float btnSize = 72.0f;
             float windowVisibleX2 = ImGui::GetWindowPos().x + ImGui::GetWindowContentRegionMax().x;
 
             for (size_t i = 0; i < g_ShellIcons.size(); ++i)
@@ -639,14 +624,15 @@ GridLayout FolderUI::CalcGridLayout(bool bShowText, size_t itemCount)
                 const auto& icon = g_ShellIcons[i];
                 ImGui::PushID((int)i);
 
-                ImGui::Image((ImTextureID)icon.pSRV, ImVec2(iconSize, iconSize));
+                //ImGui::Image((ImTextureID)icon.pSRV, ImVec2(icon.width, icon.height));
+                CustomUI::IconTextButton(nullptr, (ImTextureID)icon.pSRV, ImVec2(btnSize, btnSize), ImVec2(icon.width, icon.height));
                 if (ImGui::IsItemHovered())
                 {
-                    ImGui::SetTooltip("Index: %d | ID: %u (%ux%u)", icon.index, icon.resourceId, icon.width, icon.height);
+                    ImGui::SetTooltip("Index: %d | dll: %s (%ux%u)", icon.index, icon.dllName.c_str(), icon.width, icon.height);
                 }
 
                 float lastButtonX2 = ImGui::GetItemRectMax().x;
-                float nextButtonX2 = lastButtonX2 + ImGui::GetStyle().ItemSpacing.x + iconSize;
+                float nextButtonX2 = lastButtonX2 + ImGui::GetStyle().ItemSpacing.x + btnSize;
                 if (i + 1 < g_ShellIcons.size() && nextButtonX2 < windowVisibleX2)
                 {
                     ImGui::SameLine();

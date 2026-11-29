@@ -1,6 +1,8 @@
 #include "FontPreview.h"
 #include <dwrite.h>
+#include <shlobj.h>
 #include <cmath>
+#include <algorithm>
 
 #pragma comment(lib, "dwrite.lib")
 
@@ -10,9 +12,36 @@ static std::wstring Utf8ToWide(const std::string& str)
     int len = ::MultiByteToWideChar(CP_UTF8, 0, str.c_str(), -1, nullptr, 0);
     if (len <= 0) return L"";
     std::wstring res(len - 1, L'\0');
-    ::MultiByteToWideChar(CP_UTF8, 0, str.c_str(), -1, &res[0], len); // 必須是 &res[0]
+    ::MultiByteToWideChar(CP_UTF8, 0, str.c_str(), -1, &res[0], len);
     return res;
 }
+
+static std::wstring ResolveFontFilePath(const std::wstring& wFont)
+{
+    if (wFont.size() > 4 && wFont.find(L'\\') == std::wstring::npos && wFont.find(L'/') == std::wstring::npos)
+    {
+        const wchar_t* ext = wFont.c_str() + wFont.size() - 4;
+        if (_wcsicmp(ext, L".ttf") == 0 ||
+            _wcsicmp(ext, L".ttc") == 0 ||
+            _wcsicmp(ext, L".otf") == 0)
+        {
+            std::wstring sysPath = L"C:\\Windows\\Fonts\\" + wFont;
+            if (::GetFileAttributesW(sysPath.c_str()) != INVALID_FILE_ATTRIBUTES)
+                return sysPath;
+
+            wchar_t szLocalAppData[MAX_PATH] = { 0 };
+            if (SUCCEEDED(::SHGetFolderPathW(nullptr, CSIDL_LOCAL_APPDATA, nullptr, 0, szLocalAppData)))
+            {
+                std::wstring userPath = std::wstring(szLocalAppData) + L"\\Microsoft\\Windows\\Fonts\\" + wFont;
+                if (::GetFileAttributesW(userPath.c_str()) != INVALID_FILE_ATTRIBUTES)
+                    return userPath;
+            }
+            return sysPath;
+        }
+    }
+    return wFont;
+}
+
 void FontPreview::Release()
 {
     if (pTexture)
@@ -26,40 +55,15 @@ void FontPreview::Release()
 bool FontPreview::CreatePreviewW(ID3D11Device* device, const std::string& fontNameOrPathUtf8, int fontSizePx,
     const wchar_t* previewText, bool isBold, bool isItalic)
 {
-    std::wstring wFont = Utf8ToWide(fontNameOrPathUtf8);
-
-    if (wFont.size() > 4 && wFont.find(L'\\') == std::wstring::npos && wFont.find(L'/') == std::wstring::npos)
-    {
-        const wchar_t* ext = wFont.c_str() + wFont.size() - 4;
-        if (_wcsicmp(ext, L".ttf") == 0 ||
-            _wcsicmp(ext, L".ttc") == 0 ||
-            _wcsicmp(ext, L".otf") == 0)
-        {
-            wFont = L"C:\\Windows\\Fonts\\" + wFont;
-        }
-    }
-
+    std::wstring wFont = ResolveFontFilePath(Utf8ToWide(fontNameOrPathUtf8));
     return CreatePreview(device, wFont.c_str(), fontSizePx, previewText, isBold, isItalic);
 }
 
 bool FontPreview::CreatePreviewUTF8(ID3D11Device* device, const std::string& fontNameOrPathUtf8, int fontSizePx,
     const std::string& previewTextUtf8, bool isBold, bool isItalic)
 {
-    std::wstring wFont = Utf8ToWide(fontNameOrPathUtf8);
+    std::wstring wFont = ResolveFontFilePath(Utf8ToWide(fontNameOrPathUtf8));
     std::wstring wText = Utf8ToWide(previewTextUtf8);
-
-    // 若傳入的是純字體檔名（如 "SIMKAI.TTF" 或 "simkai.ttf"），自動補上 Windows 預設字體資料夾路徑
-    if (wFont.size() > 4 && wFont.find(L'\\') == std::wstring::npos && wFont.find(L'/') == std::wstring::npos)
-    {
-        const wchar_t* ext = wFont.c_str() + wFont.size() - 4;
-        if (_wcsicmp(ext, L".ttf") == 0 ||
-            _wcsicmp(ext, L".ttc") == 0 ||
-            _wcsicmp(ext, L".otf") == 0)
-        {
-            wFont = L"C:\\Windows\\Fonts\\" + wFont;
-        }
-    }
-
     return CreatePreview(device, wFont.c_str(), fontSizePx, wText.c_str(), isBold, isItalic);
 }
 
@@ -143,80 +147,116 @@ bool FontPreview::CreatePreview(ID3D11Device* device, const wchar_t* fontNameOrP
         float scale = (float)fontSizePx / (float)fontMetrics.designUnitsPerEm;
         float ascent = fontMetrics.ascent * scale;
         float descent = fontMetrics.descent * scale;
+        float lineGap = fontMetrics.lineGap * scale;
+        float lineHeight = ascent + descent + (lineGap > 0.0f ? lineGap : fontSizePx * 0.15f);
 
-        // 支援 UTF-16 代理對 (Surrogate Pairs，如生僻字或 Emoji) 的字碼點轉換
-        std::vector<UINT32> codePoints;
+        // 依換行符 (\n / \r\n) 拆分為多行資料
+        struct LineGlyphData
+        {
+            std::vector<UINT16> indices;
+            std::vector<FLOAT>  advances;
+            float width = 0.0f;
+        };
+        std::vector<LineGlyphData> lines;
+        std::vector<UINT32> curCodePoints;
+
+        auto FlushLine = [&]()
+            {
+                LineGlyphData lineData;
+                size_t count = curCodePoints.size();
+                if (count > 0)
+                {
+                    lineData.indices.resize(count);
+                    pFontFace->GetGlyphIndices(curCodePoints.data(), (UINT32)count, lineData.indices.data());
+
+                    std::vector<DWRITE_GLYPH_METRICS> metrics(count);
+                    pFontFace->GetDesignGlyphMetrics(lineData.indices.data(), (UINT32)count, metrics.data(), FALSE);
+
+                    lineData.advances.resize(count);
+                    for (size_t i = 0; i < count; ++i)
+                    {
+                        lineData.advances[i] = metrics[i].advanceWidth * scale;
+                        lineData.width += lineData.advances[i];
+                    }
+                }
+                lines.push_back(std::move(lineData));
+                curCodePoints.clear();
+            };
+
         for (const wchar_t* p = previewText; *p != L'\0'; ++p)
         {
+            if (*p == L'\r') continue;
+            if (*p == L'\n') { FlushLine(); continue; }
+
             if (*p >= 0xD800 && *p <= 0xDBFF && *(p + 1) >= 0xDC00 && *(p + 1) <= 0xDFFF)
             {
                 UINT32 high = *p - 0xD800;
                 UINT32 low = *(p + 1) - 0xDC00;
-                codePoints.push_back(0x10000 + ((high << 10) | low));
+                curCodePoints.push_back(0x10000 + ((high << 10) | low));
                 ++p;
             }
             else
             {
-                codePoints.push_back(*p);
+                curCodePoints.push_back(*p);
             }
         }
+        FlushLine();
 
-        size_t glyphCount = codePoints.size();
-        if (glyphCount > 0)
+        float maxLineWidth = 0.0f;
+        for (const auto& line : lines)
         {
-            std::vector<UINT16> glyphIndices(glyphCount);
-            pFontFace->GetGlyphIndices(codePoints.data(), (UINT32)glyphCount, glyphIndices.data());
+            if (line.width > maxLineWidth)
+                maxLineWidth = line.width;
+        }
 
-            std::vector<DWRITE_GLYPH_METRICS> glyphMetrics(glyphCount);
-            pFontFace->GetDesignGlyphMetrics(glyphIndices.data(), (UINT32)glyphCount, glyphMetrics.data(), FALSE);
+        int outW = (int)std::ceil(maxLineWidth) + 8;
+        int outH = (int)std::ceil((float)lines.size() * lineHeight) + 8;
 
-            std::vector<FLOAT> glyphAdvances(glyphCount);
-            float totalWidth = 0.0f;
-            for (size_t i = 0; i < glyphCount; ++i)
+        if (outW > 8 && outH > 8)
+        {
+            IDWriteBitmapRenderTarget* pRenderTarget = nullptr;
+            if (SUCCEEDED(pGdiInterop->CreateBitmapRenderTarget(nullptr, outW, outH, &pRenderTarget)))
             {
-                glyphAdvances[i] = glyphMetrics[i].advanceWidth * scale;
-                totalWidth += glyphAdvances[i];
-            }
+                pRenderTarget->SetPixelsPerDip(1.0f);
+                HDC memDC = pRenderTarget->GetMemoryDC();
 
-            int outW = (int)std::ceil(totalWidth) + 8;
-            int outH = (int)std::ceil(ascent + descent) + 8;
+                RECT rcClear = { 0, 0, outW, outH };
+                ::FillRect(memDC, &rcClear, (HBRUSH)::GetStockObject(BLACK_BRUSH));
 
-            if (outW > 8 && outH > 8)
-            {
-                IDWriteBitmapRenderTarget* pRenderTarget = nullptr;
-                if (SUCCEEDED(pGdiInterop->CreateBitmapRenderTarget(nullptr, outW, outH, &pRenderTarget)))
+                IDWriteRenderingParams* pRenderingParams = nullptr;
+                pDWriteFactory->CreateCustomRenderingParams(
+                    1.8f, 0.0f, 0.0f, DWRITE_PIXEL_GEOMETRY_FLAT,
+                    DWRITE_RENDERING_MODE_NATURAL_SYMMETRIC, &pRenderingParams);
+
+                float baselineY = 4.0f + ascent;
+                for (const auto& line : lines)
                 {
-                    pRenderTarget->SetPixelsPerDip(1.0f);
-                    HDC memDC = pRenderTarget->GetMemoryDC();
-
-                    RECT rcClear = { 0, 0, outW, outH };
-                    ::FillRect(memDC, &rcClear, (HBRUSH)::GetStockObject(BLACK_BRUSH));
-
-                    IDWriteRenderingParams* pRenderingParams = nullptr;
-                    pDWriteFactory->CreateCustomRenderingParams(
-                        1.8f, 0.0f, 0.0f, DWRITE_PIXEL_GEOMETRY_FLAT,
-                        DWRITE_RENDERING_MODE_NATURAL_SYMMETRIC, &pRenderingParams);
-
-                    DWRITE_GLYPH_RUN glyphRun = {};
-                    glyphRun.fontFace = pFontFace;
-                    glyphRun.fontEmSize = (FLOAT)fontSizePx;
-                    glyphRun.glyphCount = (UINT32)glyphCount;
-                    glyphRun.glyphIndices = glyphIndices.data();
-                    glyphRun.glyphAdvances = glyphAdvances.data();
-
-                    pRenderTarget->DrawGlyphRun(
-                        4.0f, 4.0f + ascent,
-                        DWRITE_MEASURING_MODE_NATURAL,
-                        &glyphRun, pRenderingParams, RGB(255, 255, 255), nullptr);
-
-                    HBITMAP hBmp = (HBITMAP)::GetCurrentObject(memDC, OBJ_BITMAP);
-                    BITMAP bmp = {};
-                    ::GetObject(hBmp, sizeof(BITMAP), &bmp);
-
-                    if (bmp.bmBits)
+                    if (!line.indices.empty())
                     {
-                        std::vector<unsigned int> rgbaPixels(outW * outH);
-                        unsigned int* srcPixels = (unsigned int*)bmp.bmBits;
+                        DWRITE_GLYPH_RUN glyphRun = {};
+                        glyphRun.fontFace = pFontFace;
+                        glyphRun.fontEmSize = (FLOAT)fontSizePx;
+                        glyphRun.glyphCount = (UINT32)line.indices.size();
+                        glyphRun.glyphIndices = line.indices.data();
+                        glyphRun.glyphAdvances = line.advances.data();
+
+                        pRenderTarget->DrawGlyphRun(
+                            4.0f, baselineY,
+                            DWRITE_MEASURING_MODE_NATURAL,
+                            &glyphRun, pRenderingParams, RGB(255, 255, 255), nullptr);
+                    }
+                    baselineY += lineHeight;
+                }
+
+                HBITMAP hBmp = (HBITMAP)::GetCurrentObject(memDC, OBJ_BITMAP);
+                BITMAP bmp = {};
+                ::GetObject(hBmp, sizeof(BITMAP), &bmp);
+
+                if (bmp.bmBits)
+                {
+                    std::vector<unsigned int> rgbaPixels(outW * outH);
+                    unsigned int* srcPixels = (unsigned int*)bmp.bmBits;
+                    for (int i = 0; i < outW * outH; ++i)
                         for (int i = 0; i < outW * outH; ++i)
                         {
                             unsigned int px = srcPixels[i];
@@ -227,39 +267,38 @@ bool FontPreview::CreatePreview(ID3D11Device* device, const wchar_t* fontNameOrP
                             rgbaPixels[i] = (alpha << 24) | 0x00FFFFFF;
                         }
 
-                        D3D11_TEXTURE2D_DESC desc = {};
-                        desc.Width = outW;
-                        desc.Height = outH;
-                        desc.MipLevels = 1;
-                        desc.ArraySize = 1;
-                        desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
-                        desc.SampleDesc.Count = 1;
-                        desc.Usage = D3D11_USAGE_DEFAULT;
-                        desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+                    D3D11_TEXTURE2D_DESC desc = {};
+                    desc.Width = outW;
+                    desc.Height = outH;
+                    desc.MipLevels = 1;
+                    desc.ArraySize = 1;
+                    desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+                    desc.SampleDesc.Count = 1;
+                    desc.Usage = D3D11_USAGE_DEFAULT;
+                    desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
 
-                        D3D11_SUBRESOURCE_DATA subResource = {};
-                        subResource.pSysMem = rgbaPixels.data();
-                        subResource.SysMemPitch = outW * 4;
+                    D3D11_SUBRESOURCE_DATA subResource = {};
+                    subResource.pSysMem = rgbaPixels.data();
+                    subResource.SysMemPitch = outW * 4;
 
-                        ID3D11Texture2D* pTex2D = nullptr;
-                        if (SUCCEEDED(device->CreateTexture2D(&desc, &subResource, &pTex2D)))
+                    ID3D11Texture2D* pTex2D = nullptr;
+                    if (SUCCEEDED(device->CreateTexture2D(&desc, &subResource, &pTex2D)))
+                    {
+                        D3D11_SHADER_RESOURCE_VIEW_DESC srvDesc = {};
+                        srvDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+                        srvDesc.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2D;
+                        srvDesc.Texture2D.MipLevels = 1;
+
+                        if (SUCCEEDED(device->CreateShaderResourceView(pTex2D, &srvDesc, &pTexture)))
                         {
-                            D3D11_SHADER_RESOURCE_VIEW_DESC srvDesc = {};
-                            srvDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
-                            srvDesc.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2D;
-                            srvDesc.Texture2D.MipLevels = 1;
-
-                            if (SUCCEEDED(device->CreateShaderResourceView(pTex2D, &srvDesc, &pTexture)))
-                            {
-                                texSize = ImVec2((float)outW, (float)outH);
-                            }
-                            pTex2D->Release();
+                            texSize = ImVec2((float)outW, (float)outH);
                         }
+                        pTex2D->Release();
                     }
-
-                    if (pRenderingParams) pRenderingParams->Release();
-                    pRenderTarget->Release();
                 }
+
+                if (pRenderingParams) pRenderingParams->Release();
+                pRenderTarget->Release();
             }
         }
         pGdiInterop->Release();
@@ -269,4 +308,3 @@ bool FontPreview::CreatePreview(ID3D11Device* device, const wchar_t* fontNameOrP
     pDWriteFactory->Release();
     return (pTexture != nullptr);
 }
-

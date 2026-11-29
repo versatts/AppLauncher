@@ -157,14 +157,14 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
 
     gRes.m_pDevice = g_pd3dDevice;
 #if 1
-    gRes.LoadAllIconsFromDll(gRes.m_pDevice, L"C:\\Windows\\System32\\shell32.dll", 64);
-    gRes.LoadAllIconsFromDll(gRes.m_pDevice, L"C:\\Windows\\System32\\imageres.dll", 64);
-    gRes.LoadAllIconsFromDll(gRes.m_pDevice, L"C:\\Windows\\System32\\ddores.dll", 64);
+    //  gRes.LoadAllIconsFromDll(gRes.m_pDevice, L"C:\\Windows\\System32\\setupapi.dll", 64);
+ //   gRes.LoadAllIconsFromDll(gRes.m_pDevice, L"C:\\Windows\\System32\\shell32.dll", 64);
+  //  gRes.LoadAllIconsFromDll(gRes.m_pDevice, L"C:\\Windows\\System32\\imageres.dll", 64);
+   // gRes.LoadAllIconsFromDll(gRes.m_pDevice, L"C:\\Windows\\System32\\ddores.dll", 64);
     gRes.LoadAllIconsFromDll(gRes.m_pDevice, L"C:\\Windows\\System32\\wmploc.dll", 64);
-    gRes.LoadAllIconsFromDll(gRes.m_pDevice, L"C:\\Windows\\System32\\mmcndmgr.dll", 64);
-    gRes.LoadAllIconsFromDll(gRes.m_pDevice, L"C:\\Windows\\System32\\netshell.dll", 64);
-    gRes.LoadAllIconsFromDll(gRes.m_pDevice, L"C:\\Windows\\System32\\setupapi.dll", 64);
-    gRes.LoadAllIconsFromDll(gRes.m_pDevice, L"C:\\Windows\\System32\\compstui.dll", 64);
+//    gRes.LoadAllIconsFromDll(gRes.m_pDevice, L"C:\\Windows\\System32\\mmcndmgr.dll", 64);
+ //   gRes.LoadAllIconsFromDll(gRes.m_pDevice, L"C:\\Windows\\System32\\netshell.dll", 64);
+  //  gRes.LoadAllIconsFromDll(gRes.m_pDevice, L"C:\\Windows\\System32\\compstui.dll", 64);
 #endif
     ::ShowWindow(hwnd, SW_SHOW);
     ::UpdateWindow(hwnd);

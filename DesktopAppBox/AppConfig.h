@@ -24,7 +24,6 @@ public:
     // 功能与外观设置
     bool m_bEnableFileDragIO = true;
     std::string m_sEnFont = "tahomabd.ttf";
-    int m_nCurrentFontIndex = 0;
     bool m_bFontBold = false;
     bool m_bFontItalic = false;
     int m_nFontSize = 18;

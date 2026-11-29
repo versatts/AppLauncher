@@ -39,16 +39,6 @@ void AppConfig::Load(int defaultWinX, int defaultWinY, int defaultWinW, int defa
         m_nWinY = defaultWinY;
     }
 
-    // 根据读取到的 EnFont 自动还原下拉框索引 m_nCurrentFontIndex
-    m_nCurrentFontIndex = 0;
-    for (size_t idx = 0; idx < m_vSystemFonts.size(); ++idx)
-    {
-        if (_stricmp(m_vSystemFonts[idx].c_str(), m_sEnFont.c_str()) == 0)
-        {
-            m_nCurrentFontIndex = static_cast<int>(idx);
-            break;
-        }
-    }
 }
 
 void AppConfig::Save()

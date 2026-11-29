@@ -7,7 +7,7 @@
 #include <shlobj.h>
 #include <wrl/client.h>
 #include <commoncontrols.h>
-
+#include "link.h"
 ResLoader::~ResLoader()
 {
     for (auto a : m_vRes)
@@ -1211,8 +1211,7 @@ void ResLoader::LoadAllIconsFromDll(ID3D11Device* pDevice, const wchar_t* dllPat
         {
             LoadedIconItem item;
             item.index = (int)idx;
-            item.resourceId = ident.id;
-            item.resourceName = ident.name;
+            item.dllName = GetUtf8FileNameFromWstring(dllPath);
             item.pSRV = pSRV;
             item.width = outW;
             item.height = outH;
