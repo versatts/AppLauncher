@@ -56,60 +56,46 @@ TabHeadUI gTabUI;
 ResLoader gRes;
 
 // 全局幾何變數
-static int g_OSWinH = 0;          // 折疊前的"完整" ImGui 高度，供恢復用
-bool isCollapsed = false;
 HWND g_hwnd = nullptr;      // Win32 Host 窗口 HWND
 
 static constexpr int DEFAULT_IMGUI_W = 600;
 static constexpr int DEFAULT_IMGUI_H = 400;
 
-void ShowCloseConfDlg(bool& show_close_confirmation)
+static bool g_HasSavedOnExit = false; // 防止關機與正常退出重複保存
+
+void SaveAppDataOnExit()
 {
-    // 1. 確保 OpenPopup 與 BeginPopupModal 使用完全相同的識別碼 "ExitConfirmation"
-    static std::string sTitle = u8"提示";
-    if (show_close_confirmation)
-    {
-        ImGuiViewport* viewport = ImGui::GetMainViewport();
-        ImVec2 center = ImVec2(
-            viewport->Pos.x + viewport->Size.x * 0.5f,
-            viewport->Pos.y + viewport->Size.y * 0.5f
-        );
-        ImGui::SetNextWindowPos(center, ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+    if (g_HasSavedOnExit)
+        return;
+    g_HasSavedOnExit = true;
 
-        ImGui::OpenPopup(sTitle.c_str());
-        show_close_confirmation = false; // 觸發後立即重設
+    // 1. 持久化分页与快捷方式排序
+    gFUD.PersistOrder();
+
+    // 2. 更新最新的窗口坐标与尺寸
+    if (g_HasFinalGeometry)
+    {
+        gCfg.m_nWinX = g_FinalWinX;
+        gCfg.m_nWinY = g_FinalWinY;
+        gCfg.m_nWinW = g_FinalWinW;
+        gCfg.m_nWinH = g_FinalWinH;
+    }
+    else if (g_hwnd && ::IsWindow(g_hwnd))
+    {
+        RECT rcWin;
+        if (::GetWindowRect(g_hwnd, &rcWin))
+        {
+            gCfg.m_nWinX = rcWin.left;
+            gCfg.m_nWinY = rcWin.top;
+            gCfg.m_nWinW = rcWin.right - rcWin.left;
+            gCfg.m_nWinH = rcWin.bottom - rcWin.top;
+        }
     }
 
-    // 2. 這裡的識別碼必須與 OpenPopup 一致
-    if (ImGui::BeginPopupModal(sTitle.c_str(), NULL, ImGuiWindowFlags_AlwaysAutoResize))
-    {
-        ImGui::Text("请确认操作");
-        ImGui::Separator();
-
-        float button_width = ImGui::GetFontSize() * 5.0f;
-
-        if (ImGui::Button("退出", ImVec2(button_width, 0)))
-        {
-            ImGui::CloseCurrentPopup();
-            ::PostMessage(g_hwnd, WM_CLOSE, 0, 0);
-        }
-
-        //ImGui::SameLine();
-        //if (ImGui::Button("重启", ImVec2(button_width, 0))) // 統一為繁體
-        //{
-        //    ImGui::CloseCurrentPopup();
-        //    ::PostMessage(g_hwnd, WM_CLOSE, 1, 0); // WndProc 中需處理 wParam == 1 的邏輯
-        //}
-
-        ImGui::SameLine();
-        if (ImGui::Button("取消", ImVec2(button_width, 0)))
-        {
-            ImGui::CloseCurrentPopup();
-        }
-
-        ImGui::EndPopup();
-    }
+    // 3. 统一写入注册表
+    gCfg.Save();
 }
+
 int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nCmdShow)
 {
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
@@ -127,37 +113,15 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
     WNDCLASSEXW wc = { sizeof(wc), CS_CLASSDC, WndProc, 0L, 0L, GetModuleHandle(nullptr), nullptr, nullptr, nullptr, nullptr, L"ImGui-001", nullptr };
     ::RegisterClassExW(&wc);
 
-    // 在 CreateWindowExW 之前，讀取上次儲存的視窗位置與大小
-    int winX = 100, winY = 100;
-    int w = (int)(DEFAULT_IMGUI_W * main_scale);
-    int h = (int)(DEFAULT_IMGUI_H * main_scale);
 
-    if (FILE* f = nullptr; fopen_s(&f, "imgui.ini", "r") == 0 && f)
-    {
-        char line[256];
-        bool inAppBoxSection = false;
-        while (fgets(line, sizeof(line), f))
-        {
-            if (strncmp(line, "[Window][###-AppBox-]", 21) == 0 || strncmp(line, "[Window][-AppBox-]", 18) == 0)
-                inAppBoxSection = true;
-            else if (line[0] == '[')
-                inAppBoxSection = false;
-            else if (inAppBoxSection)
-            {
-                sscanf_s(line, "Pos=%d,%d", &winX, &winY);
-                sscanf_s(line, "Size=%d,%d", &w, &h);
-            }
-        }
-        fclose(f);
-    }
-    g_OSWinH = h;
+    gCfg.Load(100, 100, (int)(DEFAULT_IMGUI_W * main_scale), (int)(DEFAULT_IMGUI_H * main_scale));
 
     HWND hwnd = ::CreateWindowExW(
         WS_EX_TOOLWINDOW/* | WS_EX_NOACTIVATE*/,//这个NOACTIVATE有什么用？
         wc.lpszClassName,
         L"-AppBox-",
         WS_POPUP/* | WS_CLIPCHILDREN*/,
-        winX, winY, w, h,
+        gCfg.m_nWinX, gCfg.m_nWinY, gCfg.m_nWinW, gCfg.m_nWinH,
         nullptr, nullptr, wc.hInstance, nullptr
     );
     g_hwnd = hwnd;
@@ -259,36 +223,15 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
         ::UnhookWinEvent(hEventHook);
     }
 
-    gFUD.PersistOrder();
+    // 🟢 統一在銷毀 Context 之前完成存檔（SaveIniSettingsToDisk + PersistOrder + 追加座標）
+    SaveAppDataOnExit();
+
+
     ImGui_ImplDX11_Shutdown();
     ImGui_ImplWin32_Shutdown();
     ImGui::DestroyContext();
     theApp.CleanupDeviceD3D();
     ::DestroyWindow(hwnd);
-
-    // 2. 🎯 【終極覆蓋方案】在 ImGui 寫完 ini 後，我們手動在檔案末尾追加正確的絕對座標！
-    if (g_HasFinalGeometry)
-    {
-        // 將 io.IniFilename 轉換為可讀的字串路徑
-        std::string iniPath = "imgui.ini";
-
-        // 以「追加模式 (Append)」打開檔案
-        FILE* f = nullptr;
-        fopen_s(&f, iniPath.c_str(), "ab"); // "ab" 代表以二進位追加，防止換行符號問題
-        if (f)
-        {
-            // 直接寫入標準的 ImGui 視窗設定格式
-            // 注意：底部的設定會直接覆蓋掉 ImGui 在上面自動生成的 0,0 錯誤數據！
-            fprintf(f, "\n[Window][-AppBox-]\n");//为何这里要加###，但自动生成的这一项是不带###的。而且在启动后还会把这里存的位置给应用上？
-            fprintf(f, "Pos=%d,%d\n", g_FinalWinX, g_FinalWinY);
-            fprintf(f, "Size=%d,%d\n", g_FinalWinW, g_FinalWinH);
-            fprintf(f, "Collapsed=%d\n", isCollapsed ? 1 : 0);
-
-            gCfg.Save(f);
-
-            fclose(f);
-        }
-    }
 
     ::UnregisterClassW(wc.lpszClassName, wc.hInstance);
     CoUninitialize();
@@ -508,23 +451,21 @@ LRESULT WINAPI WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
     }
     break;
     case WM_QUERYENDSESSION:
-        // 1. 檢查是否有未儲存的工作，可以在此跳出提示（但不建議阻擋太久）
-        // 2. 回傳 TRUE 代表同意關機
-        ::SendMessage(g_hwnd, WM_CLOSE, 0, 0);
+    {
+        // 僅告知系統同意關機，不要在這裡 SendMessage(WM_CLOSE)，讓後續 WM_ENDSESSION 完整執行保存
         return TRUE;
+    }
 
     case WM_ENDSESSION:
-        // wParam 為 TRUE 代表系統確定要關機/登出
+    {
         if (wParam == TRUE)
         {
-            // 執行您的正常退出清理邏輯
-            // 儲存資料
-            // 釋放資源
-
-            // 告知系統我們處理完畢並結束程式
-            PostQuitMessage(0);
+            // 🟢 系統確定關機：在這裡同步完成所有資料與 ini 存檔後，才 return 0 放行關機！
+            SaveAppDataOnExit();
+            ::PostQuitMessage(0);
         }
         return 0;
+    }
 
     case WM_SIZE:
     {
@@ -583,7 +524,6 @@ void RenderOneFrame()
 
     // ... [這裡放您原本整個 AppBox UI 繪製與 ShowCloseConfDlg 的程式碼] ...
     {
-        static bool show_close_confirmation = false;
 
         ImGuiViewport* mvp = ImGui::GetMainViewport();
         ImGui::SetNextWindowPos(ImVec2(0.0f, 0.0f));
@@ -613,13 +553,6 @@ void RenderOneFrame()
             std::string timeStr1 = "00:00";
             std::string timeStrFull = timeStr0 + timeStr1;
             const char* sTimeSymbol[] = { "0", ":" };
-
-            // 🎯 核心修正：如果確認關閉的彈窗正在顯示，將整個主視窗的元件狀態切換為「停用（Disabled）」
-            // 這會讓 ImGui 自動在底層切斷該視窗內的所有滑鼠幾何判定、單擊、雙擊與拖拽
-            if (show_close_confirmation)
-            {
-                ImGui::PushItemFlag(ImGuiItemFlags_Disabled, true);
-            }
 
             ImGui::Begin("###-AppBox-", nullptr, win_flags);
 
@@ -970,10 +903,6 @@ void RenderOneFrame()
             }
 
             {
-                ImVec2 sz = ImGui::GetWindowSize();
-                if (sz.y > 0) g_OSWinH = (int)sz.y;
-            }
-            {
                 gTabUI.Render();
                 if (gTabUI.m_pendingTabMoveFrom > 0 && gTabUI.m_pendingTabMoveTo > 0)
                 {
@@ -986,14 +915,7 @@ void RenderOneFrame()
 
 
             ImGui::End();
-
-            if (show_close_confirmation)
-            {
-                ImGui::PopItemFlag();
-            }
         }
-
-        ShowCloseConfDlg(show_close_confirmation);
     }
 
     ImGui::Render();

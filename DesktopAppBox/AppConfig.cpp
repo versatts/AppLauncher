@@ -1,64 +1,129 @@
 #include "AppConfig.h"
-#include <windows.h>
-#include <TCHAR.h>
-#include "ImGuiObj.h"
-#include <shlobj.h> // 用於取得使用者字體目錄 (可選)
+#include <shlobj.h>
 #include <algorithm>
-void AppConfig::Save(FILE* f)
-{
-    fprintf(f, "\n[STYLE]\n");
-    fprintf(f, "EnFont=%s\n", gCfg.m_sEnFont.c_str());
-    fprintf(f, "EnableDrag=%d\n", gCfg.m_bEnableFileDragIO);
 
-	fprintf(f, "FontBold=%d\n", gCfg.m_bFontBold ? 1 : 0);
-	fprintf(f, "FontItalic=%d\n", gCfg.m_bFontItalic ? 1 : 0);
-	fprintf(f, "FontSize=%d\n", gCfg.m_nFontSize);
-}
 AppConfig::AppConfig()
 {
     LoadSystemFonts();
+}
 
-    // 1. 取得當前 exe 所在目錄
-    WCHAR exeFullPath[MAX_PATH] = { 0 };
-    GetModuleFileNameW(NULL, exeFullPath, MAX_PATH);
+void AppConfig::Load(int defaultWinX, int defaultWinY, int defaultWinW, int defaultWinH)
+{
+    // 初始化默认值
+    m_nWinX = defaultWinX;
+    m_nWinY = defaultWinY;
+    m_nWinW = defaultWinW;
+    m_nWinH = defaultWinH;
 
-    WCHAR appDir[MAX_PATH] = { 0 };
-    WCHAR* pSlash = wcsrchr(exeFullPath, L'\\');
-    
-    size_t dirLen = pSlash - exeFullPath;
-    wcsncpy_s(appDir, exeFullPath, dirLen);
-    appDir[dirLen] = L'\0';
+    HKEY hKey = nullptr;
+    if (::RegOpenKeyExW(HKEY_CURRENT_USER, REG_APP_PATH, 0, KEY_READ, &hKey) == ERROR_SUCCESS)
+    {
+        m_nWinX = static_cast<int>(RegReadDword(hKey, L"WinX", static_cast<DWORD>(m_nWinX)));
+        m_nWinY = static_cast<int>(RegReadDword(hKey, L"WinY", static_cast<DWORD>(m_nWinY)));
+        m_nWinW = static_cast<int>(RegReadDword(hKey, L"WinW", static_cast<DWORD>(m_nWinW)));
+        m_nWinH = static_cast<int>(RegReadDword(hKey, L"WinH", static_cast<DWORD>(m_nWinH)));
 
-    std::wstring sIni = appDir;
-    sIni += _T("\\imgui.ini");
-	TCHAR szTemp[256];
-	GetPrivateProfileString(_T("STYLE"), _T("EnFont"), _T("tahomabd.ttf"), szTemp, 255, sIni.c_str());
-	m_sEnFont = ImGuiObj::ToU8(szTemp);
+        m_sEnFont = RegReadStringUtf8(hKey, L"EnFont", m_sEnFont);
+        m_bEnableFileDragIO = (RegReadDword(hKey, L"EnableDrag", m_bEnableFileDragIO ? 1 : 0) != 0);
+        m_bFontBold = (RegReadDword(hKey, L"FontBold", m_bFontBold ? 1 : 0) != 0);
+        m_bFontItalic = (RegReadDword(hKey, L"FontItalic", m_bFontItalic ? 1 : 0) != 0);
+        m_nFontSize = static_cast<int>(RegReadDword(hKey, L"FontSize", static_cast<DWORD>(m_nFontSize)));
 
-    int i = GetPrivateProfileInt(_T("STYLE"), _T("EnableDrag"), 1, sIni.c_str());
-    m_bEnableFileDragIO = i;
+        ::RegCloseKey(hKey);
+    }
 
-	m_bFontBold = GetPrivateProfileInt(_T("STYLE"), _T("FontBold"), 0, sIni.c_str()) != 0;
-	m_bFontItalic = GetPrivateProfileInt(_T("STYLE"), _T("FontItalic"), 0, sIni.c_str()) != 0;
-	m_nFontSize = GetPrivateProfileInt(_T("STYLE"), _T("FontSize"), 18, sIni.c_str());
+    // 多显示器边界安全检查：防止拔掉副屏后窗口留在屏幕外
+    if (::MonitorFromPoint(POINT{ m_nWinX + 20, m_nWinY + 20 }, MONITOR_DEFAULTTONULL) == nullptr)
+    {
+        m_nWinX = defaultWinX;
+        m_nWinY = defaultWinY;
+    }
 
-	// ====== 新增：根據讀取到的 EnFont 自動還原 m_nCurrentFontIndex ======
-	m_nCurrentFontIndex = 0; // 預設值
-	for (size_t idx = 0; idx < m_vSystemFonts.size(); ++idx)
-	{
-		if (m_vSystemFonts[idx] == m_sEnFont)
-		{
-			m_nCurrentFontIndex = static_cast<int>(idx);
-			break;
-		}
-	}
+    // 根据读取到的 EnFont 自动还原下拉框索引 m_nCurrentFontIndex
+    m_nCurrentFontIndex = 0;
+    for (size_t idx = 0; idx < m_vSystemFonts.size(); ++idx)
+    {
+        if (_stricmp(m_vSystemFonts[idx].c_str(), m_sEnFont.c_str()) == 0)
+        {
+            m_nCurrentFontIndex = static_cast<int>(idx);
+            break;
+        }
+    }
+}
+
+void AppConfig::Save()
+{
+    HKEY hKey = nullptr;
+    if (::RegCreateKeyExW(HKEY_CURRENT_USER, REG_APP_PATH, 0, nullptr, 0, KEY_WRITE, nullptr, &hKey, nullptr) == ERROR_SUCCESS)
+    {
+        RegWriteDword(hKey, L"WinX", static_cast<DWORD>(m_nWinX));
+        RegWriteDword(hKey, L"WinY", static_cast<DWORD>(m_nWinY));
+        RegWriteDword(hKey, L"WinW", static_cast<DWORD>(m_nWinW));
+        RegWriteDword(hKey, L"WinH", static_cast<DWORD>(m_nWinH));
+
+        RegWriteStringUtf8(hKey, L"EnFont", m_sEnFont);
+        RegWriteDword(hKey, L"EnableDrag", m_bEnableFileDragIO ? 1 : 0);
+        RegWriteDword(hKey, L"FontBold", m_bFontBold ? 1 : 0);
+        RegWriteDword(hKey, L"FontItalic", m_bFontItalic ? 1 : 0);
+        RegWriteDword(hKey, L"FontSize", static_cast<DWORD>(m_nFontSize));
+
+        ::RegCloseKey(hKey);
+    }
+}
+
+void AppConfig::RegWriteDword(HKEY hKey, const wchar_t* name, DWORD val)
+{
+    ::RegSetValueExW(hKey, name, 0, REG_DWORD, reinterpret_cast<const BYTE*>(&val), sizeof(DWORD));
+}
+
+DWORD AppConfig::RegReadDword(HKEY hKey, const wchar_t* name, DWORD defaultVal)
+{
+    DWORD val = defaultVal;
+    DWORD size = sizeof(DWORD);
+    DWORD type = REG_DWORD;
+    if (::RegQueryValueExW(hKey, name, nullptr, &type, reinterpret_cast<BYTE*>(&val), &size) == ERROR_SUCCESS && type == REG_DWORD)
+    {
+        return val;
+    }
+    return defaultVal;
+}
+
+void AppConfig::RegWriteStringUtf8(HKEY hKey, const wchar_t* name, const std::string& utf8Str)
+{
+    int wlen = ::MultiByteToWideChar(CP_UTF8, 0, utf8Str.c_str(), -1, nullptr, 0);
+    if (wlen > 0)
+    {
+        std::wstring wStr(wlen, L'\0');
+        ::MultiByteToWideChar(CP_UTF8, 0, utf8Str.c_str(), -1, &wStr[0], wlen);
+        ::RegSetValueExW(hKey, name, 0, REG_SZ, reinterpret_cast<const BYTE*>(wStr.c_str()), wlen * sizeof(wchar_t));
+    }
+}
+
+std::string AppConfig::RegReadStringUtf8(HKEY hKey, const wchar_t* name, const std::string& defaultVal)
+{
+    DWORD size = 0;
+    DWORD type = REG_SZ;
+    if (::RegQueryValueExW(hKey, name, nullptr, &type, nullptr, &size) == ERROR_SUCCESS && type == REG_SZ && size > 0)
+    {
+        std::wstring wStr(size / sizeof(wchar_t), L'\0');
+        if (::RegQueryValueExW(hKey, name, nullptr, &type, reinterpret_cast<BYTE*>(&wStr[0]), &size) == ERROR_SUCCESS)
+        {
+            int utf8Len = ::WideCharToMultiByte(CP_UTF8, 0, wStr.c_str(), -1, nullptr, 0, nullptr, nullptr);
+            if (utf8Len > 1)
+            {
+                std::string res(utf8Len - 1, '\0');
+                ::WideCharToMultiByte(CP_UTF8, 0, wStr.c_str(), -1, &res[0], utf8Len, nullptr, nullptr);
+                return res;
+            }
+        }
+    }
+    return defaultVal;
 }
 
 void AppConfig::LoadSystemFonts()
 {
     m_vSystemFonts.clear();
 
-    // 輔助 Lambda：掃描指定資料夾中的所有 .ttf / .ttc / .otf 字體檔，並轉為 UTF-8 存入列表
     auto ScanFontDir = [this](const std::wstring& dirPath)
         {
             std::wstring searchPath = dirPath + L"\\*.*";
@@ -76,13 +141,11 @@ void AppConfig::LoadSystemFonts()
                 if (fileName.size() <= 4)
                     continue;
 
-                // 檢查副檔名（不分大小寫支援 .ttf, .ttc, .otf）
                 const wchar_t* ext = fileName.c_str() + fileName.size() - 4;
                 if (_wcsicmp(ext, L".ttf") == 0 ||
                     _wcsicmp(ext, L".ttc") == 0 ||
                     _wcsicmp(ext, L".otf") == 0)
                 {
-                    // 將寬字元檔名轉為 UTF-8，確保包含中文字元的字體檔名在 ImGui 下拉選單正常顯示
                     int utf8Len = ::WideCharToMultiByte(CP_UTF8, 0, fileName.c_str(), -1, nullptr, 0, nullptr, nullptr);
                     if (utf8Len > 1)
                     {
@@ -96,21 +159,18 @@ void AppConfig::LoadSystemFonts()
             ::FindClose(hFind);
         };
 
-    // 1. 掃描系統字體目錄 (C:\Windows\Fonts)
     wchar_t szWinDir[MAX_PATH] = { 0 };
     if (::GetWindowsDirectoryW(szWinDir, MAX_PATH) > 0)
     {
         ScanFontDir(std::wstring(szWinDir) + L"\\Fonts");
     }
 
-    // 2. 掃描當前使用者個人安裝的字體目錄 (Win10/11 雙擊安裝字體的預設位置)
     wchar_t szLocalAppData[MAX_PATH] = { 0 };
     if (SUCCEEDED(::SHGetFolderPathW(nullptr, CSIDL_LOCAL_APPDATA, nullptr, 0, szLocalAppData)))
     {
         ScanFontDir(std::wstring(szLocalAppData) + L"\\Microsoft\\Windows\\Fonts");
     }
 
-    // 3. 依字母順序排序，方便在下拉選單中尋找（不分大小寫）
     std::sort(m_vSystemFonts.begin(), m_vSystemFonts.end(), [](const std::string& a, const std::string& b) {
         return _stricmp(a.c_str(), b.c_str()) < 0;
         });

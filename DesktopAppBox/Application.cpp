@@ -72,14 +72,11 @@ void Application::CleanupRenderTarget()
 
 void Application::InitImGuiContext(float fScale)
 {
-    //    IMGUI_CHECKVERSION();
-     //   ImGui::CreateContext();
-
-      //  RegisterWin32IniHandler();
-
-
 
     ImGuiIO& io = ImGui::GetIO();
+
+    io.IniFilename = nullptr;
+
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;     // Enable Keyboard Controls
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;      // Enable Gamepad Controls
     io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;         // Enable Docking
