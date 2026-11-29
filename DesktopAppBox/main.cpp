@@ -157,14 +157,20 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
 
     gRes.m_pDevice = g_pd3dDevice;
 #if 1
-    //  gRes.LoadAllIconsFromDll(gRes.m_pDevice, L"C:\\Windows\\System32\\setupapi.dll", 64);
- //   gRes.LoadAllIconsFromDll(gRes.m_pDevice, L"C:\\Windows\\System32\\shell32.dll", 64);
-  //  gRes.LoadAllIconsFromDll(gRes.m_pDevice, L"C:\\Windows\\System32\\imageres.dll", 64);
-   // gRes.LoadAllIconsFromDll(gRes.m_pDevice, L"C:\\Windows\\System32\\ddores.dll", 64);
-    gRes.LoadAllIconsFromDll(gRes.m_pDevice, L"C:\\Windows\\System32\\wmploc.dll", 64);
-//    gRes.LoadAllIconsFromDll(gRes.m_pDevice, L"C:\\Windows\\System32\\mmcndmgr.dll", 64);
- //   gRes.LoadAllIconsFromDll(gRes.m_pDevice, L"C:\\Windows\\System32\\netshell.dll", 64);
-  //  gRes.LoadAllIconsFromDll(gRes.m_pDevice, L"C:\\Windows\\System32\\compstui.dll", 64);
+    std::vector<std::wstring> vIconDll = { 
+        L"wpdshext.dll", L"dmdskres.dll", L"ieframe.dll", L"pifmgr.dll",
+        L"accessibilitycpl.dll", L"networkexplorer.dll", L"sensorsutil.dll", L"SensorsCpl.dll",
+        L"comres.dll", L"ole32.dll", L"urlmon.dll",
+        L"inetcpl.cpl", L"setupapi.dll", L"shell32.dll", L"imageres.dll", L"ddores.dll", L"wmploc.dll", L"mmcndmgr.dll", L"netshell.dll", L"compstui.dll",
+        L""
+    };
+    for (int i = 0; i < vIconDll.size(); i++)
+    {
+        if (vIconDll.empty())
+            continue;
+        std::wstring path = L"C:\\Windows\\System32\\" + vIconDll[i];
+        gRes.LoadAllIconsFromDll(gRes.m_pDevice, path.c_str(), 64);
+    }
 #endif
     ::ShowWindow(hwnd, SW_SHOW);
     ::UpdateWindow(hwnd);

@@ -27,6 +27,8 @@ public:
 	void LoadAllIconsFromDll(ID3D11Device* pDevice, const wchar_t* dllPath, int targetSize = 64);
 
 	std::vector<LoadedIconItem> m_vSysIcon;
+
+	bool ToPng(ID3D11ShaderResourceView* pSRV, const std::wstring& sFullPath);
 private:
 
 	ID3D11ShaderResourceView* CreateSRVFromPixels(ID3D11Device* pDevice, std::vector<DWORD>& pixels, int& outW, int& outH, int targetSize);

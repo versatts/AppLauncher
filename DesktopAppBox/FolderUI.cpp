@@ -625,7 +625,15 @@ GridLayout FolderUI::CalcGridLayout(bool bShowText, size_t itemCount)
                 ImGui::PushID((int)i);
 
                 //ImGui::Image((ImTextureID)icon.pSRV, ImVec2(icon.width, icon.height));
-                CustomUI::IconTextButton(nullptr, (ImTextureID)icon.pSRV, ImVec2(btnSize, btnSize), ImVec2(icon.width, icon.height));
+                if (CustomUI::IconTextButton(nullptr, (ImTextureID)icon.pSRV, ImVec2(btnSize, btnSize), ImVec2(icon.width, icon.height)))
+                {
+                    std::wstring s = GetRootDir();
+                    s += ToUni(icon.dllName.c_str());
+                    TCHAR szTemp[16];
+                    _stprintf(szTemp, _T("_%04d.png"), icon.index);
+                    s += szTemp;
+                    gRes.ToPng(icon.pSRV, s);
+                }
                 if (ImGui::IsItemHovered())
                 {
                     ImGui::SetTooltip("Index: %d | dll: %s (%ux%u)", icon.index, icon.dllName.c_str(), icon.width, icon.height);

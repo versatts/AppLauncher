@@ -661,11 +661,9 @@ ID3D11ShaderResourceView* ResLoader::IconToD3D11SRV_Simple(ID3D11Device* pDevice
         ~BmpGuard() { if (hbmColor) DeleteObject(hbmColor); if (hbmMask) DeleteObject(hbmMask); }
     } guard = { iconInfo.hbmColor, iconInfo.hbmMask };
 
-    // 💡 修正 1：檢查 GetObject 返回值，防範未初始化的 BITMAP 導致隨機寬高
     BITMAP bmColor = {};
     bool hasColor = iconInfo.hbmColor && GetObject(iconInfo.hbmColor, sizeof(bmColor), &bmColor) == (int)sizeof(bmColor);
 
-    // 💡 修正 2：單色圖標沒有 hbmColor，尺寸從 mask 取（mask 高度是彩色圖的 2 倍：XOR + AND）
     BITMAP bmMask = {};
     bool hasMask = iconInfo.hbmMask && GetObject(iconInfo.hbmMask, sizeof(bmMask), &bmMask) == (int)sizeof(bmMask);
 
@@ -693,25 +691,76 @@ ID3D11ShaderResourceView* ResLoader::IconToD3D11SRV_Simple(ID3D11Device* pDevice
     bmi.bmiHeader.biCompression = BI_RGB;
 
     bool gotPixels = false;
+    bool needMaskAlphaFix = false;
+
     if (hasColor)
     {
-        // 彩色圖標：直接從 hbmColor 提取 32bpp 像素（不選入 DC，符合 GetDIBits 文檔要求）
         HDC hdc = GetDC(NULL);
-        gotPixels = (GetDIBits(hdc, iconInfo.hbmColor, 0, outH, pixels.data(), &bmi, DIB_RGB_COLORS) == outH);
+        if (GetDIBits(hdc, iconInfo.hbmColor, 0, outH, pixels.data(), &bmi, DIB_RGB_COLORS) == outH)
+        {
+            gotPixels = true;
+
+            // 檢查這張彩色圖本身是否帶有真正的 32bpp Alpha 通道
+            bool hasAlpha = false;
+            for (int i = 0; i < outW * outH; ++i)
+            {
+                if (((pixels[i] >> 24) & 0xFF) != 0)
+                {
+                    hasAlpha = true;
+                    break;
+                }
+            }
+
+            // 如果整張圖 Alpha 全為 0，代表這是 wmploc.dll 這類舊式 4/8/24bpp 靠 Mask 定義透明的圖示
+            if (!hasAlpha)
+            {
+                needMaskAlphaFix = true;
+            }
+        }
         ReleaseDC(NULL, hdc);
     }
 
-    if (!gotPixels)
+    // 針對 4bpp / 8bpp / 24bpp 舊式圖示，結合 hbmMask 還原乾淨的透明背景（徹底消除黑底）
+    if (gotPixels && needMaskAlphaFix)
     {
-        // 💡 修正 3：單色圖標（hbmColor == NULL）或 GetDIBits 失敗的降級路徑：
-        // 建立 32bpp DIB，用 DrawIconEx 走 GDI 標準繪製（自動套用 AND mask 透明），
-        // 避免直接讀取不存在的彩色點陣圖造成越界崩潰
+        if (hasMask)
+        {
+            std::vector<DWORD> maskPixels(outW * outH, 0);
+            HDC hdc = GetDC(NULL);
+            if (GetDIBits(hdc, iconInfo.hbmMask, 0, outH, maskPixels.data(), &bmi, DIB_RGB_COLORS) == outH)
+            {
+                for (int i = 0; i < outW * outH; ++i)
+                {
+                    // Mask 為 0 表示圖示本體（設 Alpha=255）；Mask 為白色表示透明背景（保持全透明 0x00000000）
+                    if ((maskPixels[i] & 0x00FFFFFF) == 0)
+                    {
+                        pixels[i] |= 0xFF000000;
+                    }
+                    else
+                    {
+                        pixels[i] = 0x00000000;
+                    }
+                }
+            }
+            ReleaseDC(NULL, hdc);
+        }
+        else
+        {
+            for (int i = 0; i < outW * outH; ++i)
+            {
+                pixels[i] |= 0xFF000000;
+            }
+        }
+    }
+    else if (!gotPixels)
+    {
+        // 單色圖標（hbmColor == NULL）或 GetDIBits 失敗的降級路徑
         HDC hdc = GetDC(NULL);
         VOID* pBits = nullptr;
         HBITMAP hDib = CreateDIBSection(hdc, &bmi, DIB_RGB_COLORS, &pBits, nullptr, 0);
         if (hDib && pBits)
         {
-            memset(pBits, 0, (size_t)outW * outH * 4); // 先清為全透明
+            memset(pBits, 0, (size_t)outW * outH * 4);
             HDC hMemDC = CreateCompatibleDC(hdc);
             HGDIOBJ hOldBmp = SelectObject(hMemDC, hDib);
             DrawIconEx(hMemDC, 0, 0, hIcon, outW, outH, 0, nullptr, DI_NORMAL);
@@ -723,33 +772,10 @@ ID3D11ShaderResourceView* ResLoader::IconToD3D11SRV_Simple(ID3D11Device* pDevice
         if (hDib) DeleteObject(hDib);
         ReleaseDC(NULL, hdc);
     }
+
     if (!gotPixels) return nullptr;
 
-    // ==================== 🚀 核心修復：檢查並修復全透明 Bug ====================
-    bool hasAlpha = false;
-    for (int i = 0; i < outW * outH; ++i)
-    {
-        // DWORD 內部格式通常為 0xAARRGGBB，右移 24 位元取得 Alpha
-        if (((pixels[i] >> 24) & 0xFF) != 0)
-        {
-            hasAlpha = true;
-            break; // 只要有一個像素帶有透明度，就說明這張圖自帶 Alpha
-        }
-    }
-
-    // 如果整張圖的 Alpha 全部都是 0（完全透明），則強制將所有像素的 Alpha 設定為 255（不透明）
-    if (!hasAlpha)
-    {
-        for (int i = 0; i < outW * outH; ++i)
-        {
-            pixels[i] |= 0xFF000000; // 強制將最高 8 位元填滿為 255
-        }
-    }
-    // ========================================================================
-
-    // 🚀 高質量縮到目標尺寸（如 64）：顯示端 1:1 呈現，不依賴 GPU 縮放/走樣。
-    //    大圖（256/128）用 area-average 下採樣，邊緣平滑無鋸齒；
-    //    小圖（32/48）不放大（targetSize 只下採樣，避免放大發糊）。
+    // 高質量縮到目標尺寸（如 64）
     if (targetSize > 0 && outW > targetSize && outH > targetSize)
     {
         int nw = targetSize, nh = targetSize;
@@ -766,7 +792,7 @@ ID3D11ShaderResourceView* ResLoader::IconToD3D11SRV_Simple(ID3D11Device* pDevice
         }
     }
 
-    // 建立 D3D11 資源（包含前述的 Mipmaps 支援）
+    // 建立 D3D11 資源（包含 Mipmaps 支援）
     ID3D11ShaderResourceView* pSRV = nullptr;
     D3D11_TEXTURE2D_DESC desc = {};
     desc.Width = outW;
@@ -802,6 +828,7 @@ ID3D11ShaderResourceView* ResLoader::IconToD3D11SRV_Simple(ID3D11Device* pDevice
     m_vRes.push_back(pSRV);
     return pSRV;
 }
+
 
 #pragma pack(push, 1)
 typedef struct
@@ -1115,7 +1142,6 @@ void ResLoader::LoadAllIconsFromDll(ID3D11Device* pDevice, const wchar_t* dllPat
     auto& results = m_vSysIcon;
     if (!pDevice || !dllPath || *dllPath == L'\0') return;
 
-    // 確保 m_pDevice 有值（因為 CreateSRVFromPngBlob 或相關函式可能會用到）
     if (!m_pDevice) m_pDevice = pDevice;
 
     HMODULE hModule = ::LoadLibraryExW(dllPath, nullptr, LOAD_LIBRARY_AS_DATAFILE | LOAD_LIBRARY_AS_IMAGE_RESOURCE);
@@ -1125,9 +1151,9 @@ void ResLoader::LoadAllIconsFromDll(ID3D11Device* pDevice, const wchar_t* dllPat
     std::vector<IconResourceIdent> groupList;
     ::EnumResourceNamesW(hModule, RT_GROUP_ICON, EnumAllGroupIconsCallback, reinterpret_cast<LONG_PTR>(&groupList));
 
-    results.reserve(groupList.size());
+    results.reserve(results.size() + groupList.size());
 
-    // 2. 逐一解析每個圖示群組，挑出最大尺寸並轉為 ID3D11ShaderResourceView
+    // 2. 逐一解析每個圖示群組，挑出「色深最高 + 面積最大」的條目並轉為 ID3D11ShaderResourceView
     for (size_t idx = 0; idx < groupList.size(); ++idx)
     {
         const auto& ident = groupList[idx];
@@ -1144,8 +1170,8 @@ void ResLoader::LoadAllIconsFromDll(ID3D11Device* pDevice, const wchar_t* dllPat
         PICONGROUPHEADER pIconGrpHdr = (PICONGROUPHEADER)pGroupData;
         PGRPICONDIRENTRY pIconEntries = (PGRPICONDIRENTRY)((BYTE*)pGroupData + sizeof(ICONGROUPHEADER));
 
-        // 找出該群組內面積最大的單一圖示條目
-        int maxArea = -1;
+        // 綜合評分：優先保證 32bpp 真彩色，其次比面積大小
+        int maxScore = -1;
         WORD targetIconId = 0;
         UINT finalWidth = 0;
         UINT finalHeight = 0;
@@ -1155,11 +1181,15 @@ void ResLoader::LoadAllIconsFromDll(ID3D11Device* pDevice, const wchar_t* dllPat
         {
             UINT w = (pIconEntries[i].bWidth == 0) ? 256 : pIconEntries[i].bWidth;
             UINT h = (pIconEntries[i].bHeight == 0) ? 256 : pIconEntries[i].bHeight;
-            int area = (int)(w * h);
+            UINT bpp = pIconEntries[i].wBitCount;
+            if (bpp == 0) bpp = 32; // PNG 條目的 wBitCount 可能為 0，視為 32bpp
 
-            if (area > maxArea)
+            int colorTier = (bpp >= 32) ? 3 : ((bpp >= 24) ? 2 : 1);
+            int score = colorTier * 1000000 + (int)(w * h);
+
+            if (score > maxScore)
             {
-                maxArea = area;
+                maxScore = score;
                 targetIconId = pIconEntries[i].wResourceId;
                 finalWidth = w;
                 finalHeight = h;
@@ -1183,11 +1213,10 @@ void ResLoader::LoadAllIconsFromDll(ID3D11Device* pDevice, const wchar_t* dllPat
         UINT outW = finalWidth;
         UINT outH = finalHeight;
 
-        // 3. 判斷為 PNG 格式或傳統 DIB 格式，復用您既有的解碼管線
+        // 3. 判斷為 PNG 格式或傳統 DIB 格式
         if (pBytes[0] == 0x89 && pBytes[1] == 0x50 && pBytes[2] == 0x4E && pBytes[3] == 0x47)
         {
             std::vector<BYTE> pngBlob(pBytes, pBytes + rsrcSize);
-            // 注意：CreateSRVFromPngBlob 內部會自動把 pSRV 推入 m_vRes
             pSRV = CreateSRVFromPngBlob(pDevice, pngBlob, outW, outH);
         }
         else
@@ -1199,7 +1228,6 @@ void ResLoader::LoadAllIconsFromDll(ID3D11Device* pDevice, const wchar_t* dllPat
             if (hIcon)
             {
                 int w = 0, h = 0;
-                // 傳入 targetSize 進行高品質 area-average 下採樣，內部也會推入 m_vRes
                 pSRV = IconToD3D11SRV_Simple(pDevice, hIcon, w, h, targetSize);
                 ::DestroyIcon(hIcon);
                 outW = (UINT)w;
@@ -1221,3 +1249,145 @@ void ResLoader::LoadAllIconsFromDll(ID3D11Device* pDevice, const wchar_t* dllPat
 
     ::FreeLibrary(hModule);
 }
+
+bool ResLoader::ToPng(ID3D11ShaderResourceView* pSRV, const std::wstring& sFullPath)
+{
+    if (!pSRV || sFullPath.empty())
+        return false;
+
+    // 1. 從 SRV 取得底層資源並查詢 ID3D11Texture2D 介面與尺寸資訊
+    ID3D11Resource* pRes = nullptr;
+    pSRV->GetResource(&pRes);
+    if (!pRes)
+        return false;
+
+    ID3D11Texture2D* pSrcTex = nullptr;
+    HRESULT hr = pRes->QueryInterface(__uuidof(ID3D11Texture2D), reinterpret_cast<void**>(&pSrcTex));
+    pRes->Release();
+    if (FAILED(hr) || !pSrcTex)
+        return false;
+
+    D3D11_TEXTURE2D_DESC srcDesc = {};
+    pSrcTex->GetDesc(&srcDesc);
+
+    // 取得 D3D11 Device 與 ImmediateContext
+    ID3D11Device* pDevice = nullptr;
+    pSrcTex->GetDevice(&pDevice);
+    if (!pDevice)
+    {
+        pSrcTex->Release();
+        return false;
+    }
+
+    ID3D11DeviceContext* pContext = nullptr;
+    pDevice->GetImmediateContext(&pContext);
+    if (!pContext)
+    {
+        pDevice->Release();
+        pSrcTex->Release();
+        return false;
+    }
+
+    // 2. 建立 CPU 可讀的 Staging 紋理（僅拷貝 Mip 0 最高解析度層）
+    D3D11_TEXTURE2D_DESC stagingDesc = srcDesc;
+    stagingDesc.MipLevels = 1;
+    stagingDesc.ArraySize = 1;
+    stagingDesc.SampleDesc.Count = 1;
+    stagingDesc.SampleDesc.Quality = 0;
+    stagingDesc.Usage = D3D11_USAGE_STAGING;
+    stagingDesc.BindFlags = 0;
+    stagingDesc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+    stagingDesc.MiscFlags = 0;
+
+    ID3D11Texture2D* pStagingTex = nullptr;
+    bool success = false;
+
+    if (SUCCEEDED(pDevice->CreateTexture2D(&stagingDesc, nullptr, &pStagingTex)) && pStagingTex)
+    {
+        // 只拷貝第 0 層 Mipmap（原始尺寸）
+        pContext->CopySubresourceRegion(pStagingTex, 0, 0, 0, 0, pSrcTex, 0, nullptr);
+
+        D3D11_MAPPED_SUBRESOURCE mapped = {};
+        if (SUCCEEDED(pContext->Map(pStagingTex, 0, D3D11_MAP_READ, 0, &mapped)))
+        {
+            UINT w = srcDesc.Width;
+            UINT h = srcDesc.Height;
+
+            // 判斷紋理像素格式（支援常見的 BGRA8 與 RGBA8）
+            WICPixelFormatGUID wicFormat = GUID_WICPixelFormat32bppBGRA;
+            if (srcDesc.Format == DXGI_FORMAT_R8G8B8A8_UNORM || srcDesc.Format == DXGI_FORMAT_R8G8B8A8_UNORM_SRGB)
+            {
+                wicFormat = GUID_WICPixelFormat32bppRGBA;
+            }
+
+            // 3. 使用 WIC 將像素編碼為 PNG 檔案
+            IWICImagingFactory* pFactory = nullptr;
+            if (SUCCEEDED(::CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&pFactory))) && pFactory)
+            {
+                IWICStream* pStream = nullptr;
+                IWICBitmapEncoder* pEncoder = nullptr;
+                IWICBitmapFrameEncode* pFrame = nullptr;
+
+                if (SUCCEEDED(pFactory->CreateStream(&pStream)) &&
+                    SUCCEEDED(pStream->InitializeFromFilename(sFullPath.c_str(), GENERIC_WRITE)) &&
+                    SUCCEEDED(pFactory->CreateEncoder(GUID_ContainerFormatPng, nullptr, &pEncoder)) &&
+                    SUCCEEDED(pEncoder->Initialize(pStream, WICBitmapEncoderNoCache)) &&
+                    SUCCEEDED(pEncoder->CreateNewFrame(&pFrame, nullptr)) &&
+                    SUCCEEDED(pFrame->Initialize(nullptr)))
+                {
+                    pFrame->SetSize(w, h);
+                    WICPixelFormatGUID targetFormat = GUID_WICPixelFormat32bppBGRA;
+                    pFrame->SetPixelFormat(&targetFormat);
+
+                    // 逐行寫入像素（自動處理 GPU RowPitch 對齊填充位元組）
+                    UINT stride = w * 4;
+                    UINT bufferSize = stride * h;
+                    std::vector<BYTE> linearPixels(bufferSize);
+
+                    for (UINT y = 0; y < h; ++y)
+                    {
+                        const BYTE* srcRow = static_cast<const BYTE*>(mapped.pData) + y * mapped.RowPitch;
+                        BYTE* dstRow = linearPixels.data() + y * stride;
+
+                        if (wicFormat == GUID_WICPixelFormat32bppRGBA)
+                        {
+                            // 若來源是 RGBA8，交換 R 與 B 通道轉為 WIC 標準 BGRA
+                            for (UINT x = 0; x < w; ++x)
+                            {
+                                dstRow[x * 4 + 0] = srcRow[x * 4 + 2]; // B
+                                dstRow[x * 4 + 1] = srcRow[x * 4 + 1]; // G
+                                dstRow[x * 4 + 2] = srcRow[x * 4 + 0]; // R
+                                dstRow[x * 4 + 3] = srcRow[x * 4 + 3]; // A
+                            }
+                        }
+                        else
+                        {
+                            memcpy(dstRow, srcRow, stride);
+                        }
+                    }
+
+                    if (SUCCEEDED(pFrame->WritePixels(h, stride, bufferSize, linearPixels.data())) &&
+                        SUCCEEDED(pFrame->Commit()) &&
+                        SUCCEEDED(pEncoder->Commit()))
+                    {
+                        success = true;
+                    }
+                }
+
+                if (pFrame) pFrame->Release();
+                if (pEncoder) pEncoder->Release();
+                if (pStream) pStream->Release();
+                pFactory->Release();
+            }
+
+            pContext->Unmap(pStagingTex, 0);
+        }
+        pStagingTex->Release();
+    }
+
+    pContext->Release();
+    pDevice->Release();
+    pSrcTex->Release();
+    return success;
+}
+
