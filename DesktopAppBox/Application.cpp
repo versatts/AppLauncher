@@ -112,36 +112,44 @@ void Application::InitImGuiContext(float fScale)
 
     ImVec4* colors = style.Colors;
 #if 1
-    auto ChangeColorBrightness = [](const ImVec4& color, float factor)->ImVec4 {
+    auto MagicColor = [](const ImVec4& color, float factor) -> ImVec4 {
+        auto adjust = [factor](float c) -> float {
+            float val = (factor >= 0.0f) ? (c + (1.0f - c) * factor) : (c + c * factor);
+            return std::clamp(val, 0.0f, 1.0f);
+            };
+
         return ImVec4(
-            std::clamp(color.x * factor, 0.0f, 1.0f),
-            std::clamp(color.y * factor, 0.0f, 1.0f),
-            std::clamp(color.z * factor, 0.0f, 1.0f),
+            adjust(color.x),
+            adjust(color.y),
+            adjust(color.z),
             color.w
         );
         };
     // 1. 獲取系統 Windows 強調色字串 (例如 "#4B4B52")
     std::string winColorStr = GetWindowsAccentColor();
-    ImVec4 accClr = IMVEC4(winColorStr);
-
+    ImVec4 ac = IMVEC4(winColorStr);
+    ImVec4 arrMC[] = {
+        MagicColor(ac, -0.5), MagicColor(ac, -0.4), MagicColor(ac, -0.3), MagicColor(ac, -0.2), MagicColor(ac, -0.1), ac,
+        MagicColor(ac, 0.1), MagicColor(ac, 0.2), MagicColor(ac, 0.3), MagicColor(ac, 0.4), MagicColor(ac, 0.5)
+    };
     // 2. 核心背景色設置
     // 視窗背景 (WindowBg) 與 標題列 (TitleBg) 都套用系統主色
-    colors[ImGuiCol_WindowBg] = ChangeColorBrightness(accClr, 0.5);
-    colors[ImGuiCol_FrameBg] = ChangeColorBrightness(accClr, 0.8);
-    //colors[ImGuiCol_Border] = ChangeColorBrightness(accClr, 1.11);
+    colors[ImGuiCol_WindowBg] = arrMC[0];
+    colors[ImGuiCol_Border] = arrMC[1];
 
-    colors[ImGuiCol_FrameBgHovered] = ChangeColorBrightness(accClr, 0.9 );
-    colors[ImGuiCol_FrameBgActive] = ChangeColorBrightness(accClr, 0.8);
+    colors[ImGuiCol_FrameBg] = arrMC[0];
+    colors[ImGuiCol_FrameBgHovered] = arrMC[3];
+    colors[ImGuiCol_FrameBgActive] = arrMC[2];
         
-    colors[ImGuiCol_TitleBg] = ChangeColorBrightness(accClr, 0.3);
-    colors[ImGuiCol_TitleBgActive] = accClr;
-    colors[ImGuiCol_TitleBgCollapsed] = IMVEC4(winColorStr, 0.4f);
+    colors[ImGuiCol_TitleBg] = arrMC[1];
+    colors[ImGuiCol_TitleBgActive] = arrMC[1];
+    colors[ImGuiCol_TitleBgCollapsed] = arrMC[1];
 
-    colors[ImGuiCol_TextDisabled] = accClr;
+    colors[ImGuiCol_TextDisabled] = arrMC[6];
 
-    colors[ImGuiCol_Tab] = ChangeColorBrightness(accClr, 0.8);
-    colors[ImGuiCol_TabActive] = ChangeColorBrightness(accClr, 0.8);
-    colors[ImGuiCol_TabHovered] = ChangeColorBrightness(accClr, 1.1);
+    colors[ImGuiCol_Tab] = arrMC[4];
+    colors[ImGuiCol_TabActive] = arrMC[3];
+    colors[ImGuiCol_TabHovered] = arrMC[5];
 
 
     // 🚀 隱藏右下角 resize grip 的三條斜線（小三角圖示）：保留可拖拽 resize 的行為，
@@ -150,15 +158,15 @@ void Application::InitImGuiContext(float fScale)
     colors[ImGuiCol_ResizeGripHovered]     = ImVec4(0.0f, 0.0f, 0.0f, 0.0f);
     colors[ImGuiCol_ResizeGripActive]      = ImVec4(0.0f, 0.0f, 0.0f, 0.0f);
 
-    colors[ImGuiCol_Button] = ChangeColorBrightness(accClr, 0.8);
-    colors[ImGuiCol_ButtonActive] = ChangeColorBrightness(accClr, 0.8);
-    colors[ImGuiCol_ButtonHovered] = ChangeColorBrightness(accClr, 0.9);
+    colors[ImGuiCol_Button] = arrMC[4];
+    colors[ImGuiCol_ButtonActive] = arrMC[3];
+    colors[ImGuiCol_ButtonHovered] = arrMC[5];
 
     // 🚀 滾動條顏色：5px 細滾動條需要高對比，正常狀態的滑塊(grab)也要清晰可見
-    colors[ImGuiCol_ScrollbarBg] = ChangeColorBrightness(accClr, 0.7);
-    colors[ImGuiCol_ScrollbarGrab] = ChangeColorBrightness(accClr, 1.1);
-    colors[ImGuiCol_ScrollbarGrabHovered] = ChangeColorBrightness(accClr, 1.1);
-    colors[ImGuiCol_ScrollbarGrabActive] = ChangeColorBrightness(accClr, 1.1);
+    colors[ImGuiCol_ScrollbarBg] = arrMC[0];
+    colors[ImGuiCol_ScrollbarGrab] = arrMC[2];
+    colors[ImGuiCol_ScrollbarGrabHovered] = arrMC[2];
+    colors[ImGuiCol_ScrollbarGrabActive] = arrMC[2];
 
     // 3. 自動計算「文字反差色」
     // 解析出 RGB 的 0.0f - 1.0f 數值
