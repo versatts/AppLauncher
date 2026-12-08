@@ -1223,7 +1223,7 @@ void ResLoader::LoadAllIconsFromDll(ID3D11Device* pDevice, const wchar_t* dllPat
         {
             HICON hIcon = ::CreateIconFromResourceEx(
                 const_cast<BYTE*>(pBytes), rsrcSize, TRUE, 0x00030000,
-                finalWidth, finalHeight, LR_DEFAULTCOLOR);
+                0, 0, LR_DEFAULTCOLOR); // 傳入 0, 0 讓 Windows 自動依資源標頭建立，兼容非標準尺寸
 
             if (hIcon)
             {
@@ -1247,6 +1247,40 @@ void ResLoader::LoadAllIconsFromDll(ID3D11Device* pDevice, const wchar_t* dllPat
         }
     }
 
+    std::vector<IconResourceIdent> pngList;
+    ::EnumResourceNamesW(hModule, L"PNG", EnumAllGroupIconsCallback, reinterpret_cast<LONG_PTR>(&pngList));
+
+    for (size_t idx = 0; idx < pngList.size(); ++idx)
+    {
+        const auto& ident = pngList[idx];
+        HRSRC hRsrc = ident.isNameString
+            ? ::FindResourceW(hModule, ident.name.c_str(), L"PNG")
+            : ::FindResourceW(hModule, MAKEINTRESOURCEW(ident.id), L"PNG");
+        if (!hRsrc) continue;
+
+        DWORD rsrcSize = ::SizeofResource(hModule, hRsrc);
+        HGLOBAL hGlobal = ::LoadResource(hModule, hRsrc);
+        LPVOID pData = ::LockResource(hGlobal);
+        const BYTE* pBytes = (const BYTE*)pData;
+
+        if (pBytes && rsrcSize > 8 && pBytes[0] == 0x89 && pBytes[1] == 0x50 && pBytes[2] == 0x4E && pBytes[3] == 0x47)
+        {
+            std::vector<BYTE> pngBlob(pBytes, pBytes + rsrcSize);
+            UINT outW = 0, outH = 0;
+            ID3D11ShaderResourceView* pSRV = CreateSRVFromPngBlob(pDevice, pngBlob, outW, outH);
+            // 過濾掉超大背景橫幅（只保留適合當圖標的方形/近似方形圖示）
+            if (pSRV && outW >= 16 && outH >= 16 && outW <= 256 && outH <= 256)
+            {
+                LoadedIconItem item;
+                item.index = (int)(groupList.size() + idx);
+                item.dllName = GetUtf8FileNameFromWstring(dllPath);
+                item.pSRV = pSRV;
+                item.width = outW;
+                item.height = outH;
+                results.push_back(std::move(item));
+            }
+        }
+    }
     ::FreeLibrary(hModule);
 }
 

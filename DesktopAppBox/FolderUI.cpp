@@ -527,6 +527,18 @@ GridLayout FolderUI::CalcGridLayout(bool bShowText, size_t itemCount)
         ImGui::PushFont(theApp.m_vFont[0]);
         if (ImGui::BeginChild("SettingWindow"))
         {
+            // 關閉視窗的按鈕
+            if (ImGui::Button("立即关闭", ImVec2(120, 0)))
+            {
+                ::PostMessage(g_hwnd, WM_CLOSE, 0, 0);
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("立即重启", ImVec2(120, 0)))
+            {
+                ::PostMessage(g_hwnd, WM_CLOSE, 1, 0);
+            }
+
+            ImGui::Separator();
             ImGui::Checkbox("启用拖动", &gCfg.m_bEnableFileDragIO);
 
             // ==================== 新增的字體選擇設定區域 ====================
@@ -588,18 +600,7 @@ GridLayout FolderUI::CalcGridLayout(bool bShowText, size_t itemCount)
             // 3. 關閉設定視窗或不需要時，隨時釋放顯存
             // s_fontPreview.Release();
 
-            ImGui::Separator();
-            // 關閉視窗的按鈕
-            if (ImGui::Button("立即关闭", ImVec2(120, 0)))
-            {
-                ::PostMessage(g_hwnd, WM_CLOSE, 0, 0);
-            }
-            ImGui::SameLine();
-            if (ImGui::Button("立即重启", ImVec2(120, 0)))
-            {
-                ::PostMessage(g_hwnd, WM_CLOSE, 1, 0);
-            }
-            
+                       
             if (ImGui::Button("打开目录", ImVec2(120, 0)))
             {
                 OpenCurrentExeDirectory();
@@ -612,41 +613,113 @@ GridLayout FolderUI::CalcGridLayout(bool bShowText, size_t itemCount)
             ShowCustomUIDemoModal(0);
 
             ImGui::Separator();
-            ImGui::Dummy(ImVec2(10, 200));
-            ImGui::Separator();
 
-            auto& g_ShellIcons = gRes.m_vSysIcon;
-            float btnSize = 72.0f;
-            float windowVisibleX2 = ImGui::GetWindowPos().x + ImGui::GetWindowContentRegionMax().x;
+            // ==================== 【系統圖標展示區：剩餘高度（至少 4 行）、平滑滾動 3 行】 ====================
+            const float btnSize = 72.0f;
+            const float spacingX = ImGui::GetStyle().ItemSpacing.x;
+            const float spacingY = ImGui::GetStyle().ItemSpacing.y;
+            const float rowHeight = btnSize + spacingY;
 
-            for (size_t i = 0; i < g_ShellIcons.size(); ++i)
+            // 計算 4 行圖標的最小所需高度（4 行按鈕 + 3 個行間距 + 子視窗上下內邊距）
+            float minHeight = btnSize * 4.0f + spacingY * 3.0f + ImGui::GetStyle().WindowPadding.y * 2.0f;
+            float availH = ImGui::GetContentRegionAvail().y;
+            float childH = (availH > minHeight) ? availH : minHeight;
+
+            ImGuiWindowFlags iconChildFlags = ImGuiWindowFlags_NoScrollWithMouse;
+            if (ImGui::BeginChild("SysIconGalleryChild", ImVec2(0.0f, childH), ImGuiChildFlags_Borders, iconChildFlags))
             {
-                const auto& icon = g_ShellIcons[i];
-                ImGui::PushID((int)i);
+                auto& g_ShellIcons = gRes.m_vSysIcon;
 
-                //ImGui::Image((ImTextureID)icon.pSRV, ImVec2(icon.width, icon.height));
-                if (CustomUI::IconTextButton(nullptr, (ImTextureID)icon.pSRV, ImVec2(btnSize, btnSize), ImVec2(icon.width, icon.height)))
+                // 1. 計算平滑滾動（每次滾輪滾動 3 行圖標）
+                static float s_iconTargetScrollY = 0.0f;
+                static float s_iconCurrentScrollY = 0.0f;
+
+                float maxScrollY = ImGui::GetScrollMaxY();
+                float deltaTime = ImGui::GetIO().DeltaTime;
+
+                if (ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows))
                 {
-                    std::wstring s = GetRootDir();
-                    s += ToUni(icon.dllName.c_str());
-                    TCHAR szTemp[16];
-                    _stprintf(szTemp, _T("_%04d.png"), icon.index);
-                    s += szTemp;
-                    gRes.ToPng(icon.pSRV, s);
-                }
-                if (ImGui::IsItemHovered())
-                {
-                    ImGui::SetTooltip("Index: %d | dll: %s (%ux%u)", icon.index, icon.dllName.c_str(), icon.width, icon.height);
+                    float wheel = ImGui::GetIO().MouseWheel;
+                    if (wheel != 0.0f)
+                    {
+                        const float scrollStep = rowHeight * 3.0f; // 每個波輪滾動 3 行圖標
+                        s_iconTargetScrollY -= wheel * scrollStep;
+                    }
                 }
 
-                float lastButtonX2 = ImGui::GetItemRectMax().x;
-                float nextButtonX2 = lastButtonX2 + ImGui::GetStyle().ItemSpacing.x + btnSize;
-                if (i + 1 < g_ShellIcons.size() && nextButtonX2 < windowVisibleX2)
+                if (s_iconTargetScrollY < 0.0f) s_iconTargetScrollY = 0.0f;
+                if (s_iconTargetScrollY > maxScrollY) s_iconTargetScrollY = maxScrollY;
+
+                const float smoothSpeed = 15.0f;
+                float diff = s_iconTargetScrollY - s_iconCurrentScrollY;
+                if (fabsf(diff) > 0.2f)
                 {
-                    ImGui::SameLine();
+                    float t = 1.0f - expf(-smoothSpeed * deltaTime);
+                    s_iconCurrentScrollY += diff * t;
                 }
-                ImGui::PopID();
+                else
+                {
+                    s_iconCurrentScrollY = s_iconTargetScrollY;
+                }
+                ImGui::SetScrollY(s_iconCurrentScrollY);
+
+                // 2. 計算每行容納的列數與總行數（動態適應實際高度 childH）
+                float availW = ImGui::GetContentRegionAvail().x;
+                int cols = (int)((availW + spacingX) / (btnSize + spacingX));
+                if (cols < 1) cols = 1;
+
+                int totalItems = (int)g_ShellIcons.size();
+                int totalRows = (totalItems + cols - 1) / cols;
+
+                int firstVisibleRow = (int)(s_iconCurrentScrollY / rowHeight) - 1;
+                if (firstVisibleRow < 0) firstVisibleRow = 0;
+
+                // 使用實際子視窗高度 ImGui::GetWindowHeight() 計算最後可視行
+                int lastVisibleRow = (int)((s_iconCurrentScrollY + ImGui::GetWindowHeight()) / rowHeight) + 1;
+                if (lastVisibleRow >= totalRows) lastVisibleRow = totalRows - 1;
+
+                if (firstVisibleRow > 0)
+                {
+                    ImGui::Dummy(ImVec2(0.0f, firstVisibleRow * rowHeight - spacingY));
+                }
+
+                for (int r = firstVisibleRow; r <= lastVisibleRow; ++r)
+                {
+                    for (int c = 0; c < cols; ++c)
+                    {
+                        int i = r * cols + c;
+                        if (i >= totalItems) break;
+
+                        if (c > 0) ImGui::SameLine();
+
+                        const auto& icon = g_ShellIcons[i];
+                        ImGui::PushID(i);
+
+                        if (CustomUI::IconTextButton(nullptr, (ImTextureID)icon.pSRV, ImVec2(btnSize, btnSize), ImVec2((float)icon.width, (float)icon.height)))
+                        {
+                            std::wstring s = GetRootDir();
+                            s += ToUni(icon.dllName.c_str());
+                            TCHAR szTemp[16];
+                            _stprintf_s(szTemp, _T("_%04d.png"), icon.index);
+                            s += szTemp;
+                            gRes.ToPng(icon.pSRV, s);
+                        }
+                        if (ImGui::IsItemHovered())
+                        {
+                            ImGui::SetTooltip("Index: %d | dll: %s (%ux%u)", icon.index, icon.dllName.c_str(), icon.width, icon.height);
+                        }
+
+                        ImGui::PopID();
+                    }
+                }
+
+                int remainingRows = totalRows - 1 - lastVisibleRow;
+                if (remainingRows > 0)
+                {
+                    ImGui::Dummy(ImVec2(0.0f, remainingRows * rowHeight - spacingY));
+                }
             }
+            ImGui::EndChild();
 
         }
         ImGui::EndChild();

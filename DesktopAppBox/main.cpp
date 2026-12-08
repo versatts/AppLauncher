@@ -157,11 +157,19 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
 
     gRes.m_pDevice = g_pd3dDevice;
 #if 1
-    std::vector<std::wstring> vIconDll = { 
-        L"wpdshext.dll", L"dmdskres.dll", L"ieframe.dll", L"pifmgr.dll",
+    std::vector<std::wstring> vIconDll = {
+        L"imageres.dll",L"shell32.dll",L"ddores.dll",L"ieframe.dll",L"inetcpl.cpl",
+        L"netshell.dll",L"mmcndmgr.dll",L"compstui.dll",L"setupapi.dll", 
+
+#if 1
+        L"miguiresource.dll", L"taskmgr.exe",
+        L"wpdshext.dll", L"dmdskres.dll", L"pifmgr.dll",
         L"accessibilitycpl.dll", L"networkexplorer.dll", L"sensorsutil.dll", L"SensorsCpl.dll",
         L"comres.dll", L"ole32.dll", L"urlmon.dll",
-        L"inetcpl.cpl", L"setupapi.dll", L"shell32.dll", L"imageres.dll", L"ddores.dll", L"wmploc.dll", L"mmcndmgr.dll", L"netshell.dll", L"compstui.dll",
+          L"wmploc.dll",          L"gameux.dll", L"stobject.dll", L"pnidui.dll", L"ActionCenter.dll", L"ActionCenterCPL.dll", L"fvecpl.dll", L"wscui.cpl", L"mstscax.dll",
+        L"certmgr.dll", L"cryptui.dll", L"rasdlg.dll", L"ncpa.cpl", L"mmsys.cpl", L"SndVolSSO.dll", L"zipfldr.dll", L"aclui.dll", L"devmgr.dll", L"mshtml.dll", 
+        L"twinui.dll", L"cleanmgr.exe",
+#endif
         L""
     };
     for (int i = 0; i < vIconDll.size(); i++)
