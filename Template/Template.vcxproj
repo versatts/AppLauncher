@@ -104,7 +104,7 @@
       <SDLCheck>true</SDLCheck>
       <PreprocessorDefinitions>_DEBUG;_WINDOWS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
-      <AdditionalIncludeDirectories>..\..\imgui;..\..\imgui\backends;..\ImGuiCustom;</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>..\Common;..\..\imgui;..\..\imgui\backends;..\ImGuiCustom;</AdditionalIncludeDirectories>
       <LanguageStandard>stdcpp17</LanguageStandard>
     </ClCompile>
     <Link>
@@ -131,20 +131,20 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClInclude Include="..\Common\AppConfig.h" />
+    <ClInclude Include="..\Common\Application.h" />
     <ClInclude Include="..\ImGuiCustom\CustomUI.h" />
     <ClInclude Include="..\ImGuiCustom\ImGuiObj.h" />
-    <ClInclude Include="AppConfig.h" />
-    <ClInclude Include="Application.h" />
     <ClInclude Include="framework.h" />
     <ClInclude Include="Resource.h" />
     <ClInclude Include="targetver.h" />
     <ClInclude Include="Template.h" />
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="..\Common\AppConfig.cpp" />
+    <ClCompile Include="..\Common\Application.cpp" />
     <ClCompile Include="..\ImGuiCustom\CustomUI.cpp" />
     <ClCompile Include="..\ImGuiCustom\ImGuiObj.cpp" />
-    <ClCompile Include="AppConfig.cpp" />
-    <ClCompile Include="Application.cpp" />
     <ClCompile Include="Template.cpp" />
   </ItemGroup>
   <ItemGroup>

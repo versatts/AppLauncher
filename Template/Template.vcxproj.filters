@@ -16,6 +16,9 @@
     <Filter Include="ImGuiCustom">
       <UniqueIdentifier>{3616ebb0-cc9b-460b-b254-d9b86b62584a}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Common">
+      <UniqueIdentifier>{bc7b8b37-b9dc-476a-9391-cfa31face5a3}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="framework.h">
@@ -30,27 +33,21 @@
     <ClInclude Include="Template.h">
       <Filter>头文件</Filter>
     </ClInclude>
-    <ClInclude Include="AppConfig.h">
-      <Filter>头文件</Filter>
-    </ClInclude>
-    <ClInclude Include="Application.h">
-      <Filter>头文件</Filter>
-    </ClInclude>
     <ClInclude Include="..\ImGuiCustom\CustomUI.h">
       <Filter>ImGuiCustom</Filter>
     </ClInclude>
     <ClInclude Include="..\ImGuiCustom\ImGuiObj.h">
       <Filter>ImGuiCustom</Filter>
     </ClInclude>
+    <ClInclude Include="..\Common\AppConfig.h">
+      <Filter>Common</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Common\Application.h">
+      <Filter>Common</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Template.cpp">
-      <Filter>源文件</Filter>
-    </ClCompile>
-    <ClCompile Include="AppConfig.cpp">
-      <Filter>源文件</Filter>
-    </ClCompile>
-    <ClCompile Include="Application.cpp">
       <Filter>源文件</Filter>
     </ClCompile>
     <ClCompile Include="..\ImGuiCustom\CustomUI.cpp">
@@ -58,6 +55,12 @@
     </ClCompile>
     <ClCompile Include="..\ImGuiCustom\ImGuiObj.cpp">
       <Filter>ImGuiCustom</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Common\AppConfig.cpp">
+      <Filter>Common</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Common\Application.cpp">
+      <Filter>Common</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>

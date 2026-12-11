@@ -2,8 +2,10 @@
 #include <shlobj.h>
 #include <algorithm>
 
-AppConfig::AppConfig()
+AppConfig::AppConfig(const std::wstring& sAppName)
 {
+    m_AppName = sAppName;
+    REG_APP_PATH += sAppName;
     LoadSystemFonts();
 }
 
@@ -16,7 +18,7 @@ void AppConfig::Load(int defaultWinX, int defaultWinY, int defaultWinW, int defa
     m_nWinH = defaultWinH;
 
     HKEY hKey = nullptr;
-    if (::RegOpenKeyExW(HKEY_CURRENT_USER, REG_APP_PATH, 0, KEY_READ, &hKey) == ERROR_SUCCESS)
+    if (::RegOpenKeyExW(HKEY_CURRENT_USER, REG_APP_PATH.c_str(), 0, KEY_READ, &hKey) == ERROR_SUCCESS)
     {
         m_nWinX = static_cast<int>(RegReadDword(hKey, L"WinX", static_cast<DWORD>(m_nWinX)));
         m_nWinY = static_cast<int>(RegReadDword(hKey, L"WinY", static_cast<DWORD>(m_nWinY)));
@@ -44,7 +46,7 @@ void AppConfig::Load(int defaultWinX, int defaultWinY, int defaultWinW, int defa
 void AppConfig::Save()
 {
     HKEY hKey = nullptr;
-    if (::RegCreateKeyExW(HKEY_CURRENT_USER, REG_APP_PATH, 0, nullptr, 0, KEY_WRITE, nullptr, &hKey, nullptr) == ERROR_SUCCESS)
+    if (::RegCreateKeyExW(HKEY_CURRENT_USER, REG_APP_PATH.c_str(), 0, nullptr, 0, KEY_WRITE, nullptr, &hKey, nullptr) == ERROR_SUCCESS)
     {
         RegWriteDword(hKey, L"WinX", static_cast<DWORD>(m_nWinX));
         RegWriteDword(hKey, L"WinY", static_cast<DWORD>(m_nWinY));

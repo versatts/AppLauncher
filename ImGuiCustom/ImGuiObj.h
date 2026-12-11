@@ -20,4 +20,5 @@ public:
 #define IMCLR ImGuiObj::ToImClr
 #define IMVEC4 ImGuiObj::ToImVec4
 #define IMU32 ImGuiObj::ToImU32
-
+#define TOU8 ImGuiObj::ToU8
+#define TOUNI ImGuiObj::ToUni

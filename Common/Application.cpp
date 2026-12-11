@@ -3,6 +3,40 @@
 #include "AppConfig.h"
 #include "imguiobj.h"
 
+// 從 Windows 註冊表獲取當前系統強調色，並返回 "#RRGGBB" 格式字串
+std::string GetWindowsAccentColor() {
+    DWORD bgrColor = 0;
+    DWORD dataSize = sizeof(bgrColor);
+
+    // 讀取註冊表中的強調色
+    LSTATUS status = ::RegGetValueW(
+        HKEY_CURRENT_USER,
+        L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Accent",
+        L"AccentColorMenu",
+        RRF_RT_REG_DWORD,
+        nullptr,
+        &bgrColor,
+        &dataSize
+    );
+
+    // 如果讀取失敗，預設返回 Windows 經典藍色 "#0078D7"
+    if (status != ERROR_SUCCESS) {
+        return "#0078D7";
+    }
+
+    // 註冊表中的格式通常為 ABGR (0xAABBGGRR)
+    // 我們需要將其提取並重組成 RGB 順序
+    int r = (bgrColor >> 0) & 0xFF;
+    int g = (bgrColor >> 8) & 0xFF;
+    int b = (bgrColor >> 16) & 0xFF;
+
+    // 格式化為 #RRGGBB 字串
+    char hexBuffer[9];
+    std::snprintf(hexBuffer, sizeof(hexBuffer), "#%02X%02X%02X", r, g, b);
+
+    return std::string(hexBuffer);
+}
+
 // Helper functions
 bool Application::CreateDeviceD3D(HWND hWnd)
 {
@@ -28,9 +62,9 @@ bool Application::CreateDeviceD3D(HWND hWnd)
     //createDeviceFlags |= D3D11_CREATE_DEVICE_DEBUG;
     D3D_FEATURE_LEVEL featureLevel;
     const D3D_FEATURE_LEVEL featureLevelArray[2] = { D3D_FEATURE_LEVEL_11_0, D3D_FEATURE_LEVEL_10_0, };
-    HRESULT res = D3D11CreateDeviceAndSwapChain(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, createDeviceFlags, featureLevelArray, 2, D3D11_SDK_VERSION, &sd, &g_pSwapChain, &g_pd3dDevice, &featureLevel, &g_pd3dDeviceContext);
+    HRESULT res = D3D11CreateDeviceAndSwapChain(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, createDeviceFlags, featureLevelArray, 2, D3D11_SDK_VERSION, &sd, &m_pSC, &m_pD, &featureLevel, &m_pDC);
     if (res == DXGI_ERROR_UNSUPPORTED) // Try high-performance WARP software driver if hardware is not available.
-        res = D3D11CreateDeviceAndSwapChain(nullptr, D3D_DRIVER_TYPE_WARP, nullptr, createDeviceFlags, featureLevelArray, 2, D3D11_SDK_VERSION, &sd, &g_pSwapChain, &g_pd3dDevice, &featureLevel, &g_pd3dDeviceContext);
+        res = D3D11CreateDeviceAndSwapChain(nullptr, D3D_DRIVER_TYPE_WARP, nullptr, createDeviceFlags, featureLevelArray, 2, D3D11_SDK_VERSION, &sd, &m_pSC, &m_pD, &featureLevel, &m_pDC);
     if (res != S_OK)
         return false;
 
@@ -38,7 +72,7 @@ bool Application::CreateDeviceD3D(HWND hWnd)
     // - You are free to leave this enabled, but it will not work properly with multiple viewports.
     // - This must be done for all windows associated to the device. Our DX11 backend does this automatically for secondary viewports that it creates.
     IDXGIFactory* pSwapChainFactory;
-    if (SUCCEEDED(g_pSwapChain->GetParent(IID_PPV_ARGS(&pSwapChainFactory))))
+    if (SUCCEEDED(m_pSC->GetParent(IID_PPV_ARGS(&pSwapChainFactory))))
     {
         pSwapChainFactory->MakeWindowAssociation(hWnd, DXGI_MWA_NO_ALT_ENTER);
         pSwapChainFactory->Release();
@@ -51,22 +85,22 @@ bool Application::CreateDeviceD3D(HWND hWnd)
 void Application::CleanupDeviceD3D()
 {
     CleanupRenderTarget();
-    if (g_pSwapChain) { g_pSwapChain->Release(); g_pSwapChain = nullptr; }
-    if (g_pd3dDeviceContext) { g_pd3dDeviceContext->Release(); g_pd3dDeviceContext = nullptr; }
-    if (g_pd3dDevice) { g_pd3dDevice->Release(); g_pd3dDevice = nullptr; }
+    if (m_pSC) { m_pSC->Release(); m_pSC = nullptr; }
+    if (m_pDC) { m_pDC->Release(); m_pDC = nullptr; }
+    if (m_pD) { m_pD->Release(); m_pD = nullptr; }
 }
 
 void Application::CreateRenderTarget()
 {
     ID3D11Texture2D* pBackBuffer;
-    g_pSwapChain->GetBuffer(0, IID_PPV_ARGS(&pBackBuffer));
-    g_pd3dDevice->CreateRenderTargetView(pBackBuffer, nullptr, &g_mainRenderTargetView);
+    m_pSC->GetBuffer(0, IID_PPV_ARGS(&pBackBuffer));
+    m_pD->CreateRenderTargetView(pBackBuffer, nullptr, &m_pMainView);
     pBackBuffer->Release();
 }
 
 void Application::CleanupRenderTarget()
 {
-    if (g_mainRenderTargetView) { g_mainRenderTargetView->Release(); g_mainRenderTargetView = nullptr; }
+    if (m_pMainView) { m_pMainView->Release(); m_pMainView = nullptr; }
 }
 
 void Application::InitImGuiContext(float fScale)
@@ -111,7 +145,7 @@ void Application::InitImGuiContext(float fScale)
 
     ImVec4* colors = style.Colors;
 #if 1
-    auto MagicColor = [](const ImVec4& color, float factor) -> ImVec4 {
+    auto MagicColor = [](const ImVec4& color, double factor) -> ImVec4 {
         auto adjust = [factor](float c) -> float {
             float val = (factor >= 0.0f) ? (c + (1.0f - c) * factor) : (c + c * factor);
             return std::clamp(val, 0.0f, 1.0f);
@@ -125,7 +159,7 @@ void Application::InitImGuiContext(float fScale)
         );
         };
     // 1. 獲取系統 Windows 強調色字串 (例如 "#4B4B52")
-    std::string winColorStr = "#4B4B52";// GetWindowsAccentColor();
+    std::string winColorStr = GetWindowsAccentColor();
     ImVec4 ac = IMVEC4(winColorStr);
     ImVec4 arrMC[] = {
         MagicColor(ac, -0.5), MagicColor(ac, -0.4), MagicColor(ac, -0.3), MagicColor(ac, -0.2), MagicColor(ac, -0.1), ac,

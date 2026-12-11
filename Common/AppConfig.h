@@ -6,7 +6,7 @@
 class AppConfig
 {
 public:
-    AppConfig();
+    AppConfig(const std::wstring& sAppName);
 
     // 统一加载与保存接口（读写注册表）
     void Load(int defaultWinX = 100, int defaultWinY = 100, int defaultWinW = 600, int defaultWinH = 400);
@@ -15,6 +15,7 @@ public:
     void LoadSystemFonts();
 
 public:
+    std::wstring m_AppName;
     // 窗口几何信息
     int m_nWinX = 100;
     int m_nWinY = 100;
@@ -23,15 +24,17 @@ public:
 
     // 功能与外观设置
     bool m_bEnableFileDragIO = true;
-    std::string m_sEnFont = "tahomabd.ttf";
+    std::string m_sEnFont = "consolas.ttf";
     bool m_bFontBold = false;
     bool m_bFontItalic = false;
     int m_nFontSize = 18;
 
+
+
     std::vector<std::string> m_vSystemFonts;
 
 private:
-    static constexpr const wchar_t* REG_APP_PATH = L"Software\\AppBox";
+    std::wstring REG_APP_PATH = L"Software\\";
 
     static void RegWriteDword(HKEY hKey, const wchar_t* name, DWORD val);
     static DWORD RegReadDword(HKEY hKey, const wchar_t* name, DWORD defaultVal);
