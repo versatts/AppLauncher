@@ -135,10 +135,10 @@ void Application::InitImGuiContext(float fScale)
 
     style.FramePadding.x = 4.0f; // 增大，标题栏变高；减小，标题栏变矮
     style.FramePadding.y = 4.0f; // 增大，标题栏变高；减小，标题栏变矮
-    style.FrameBorderSize = 0.5f;
+    style.FrameBorderSize = 1.0f;
     style.FrameRounding = 0;
 
-    style.ScrollbarSize = 7.0f; // 🚀 細滾動條（配合 FolderUI 的自動隱藏滾動條；須在 ScaleAllSizes 之後設定）
+    style.ScrollbarSize = 12.0f; // 🚀 細滾動條（配合 FolderUI 的自動隱藏滾動條；須在 ScaleAllSizes 之後設定）
 
     style.TabRounding = style.FramePadding.x * 2; // Rounded tops
     style.TabBorderSize = 0.0f; // 💡 CHANGED: Force 1-pixel frame around the tab headers
@@ -162,27 +162,32 @@ void Application::InitImGuiContext(float fScale)
     std::string winColorStr = GetWindowsAccentColor();
     ImVec4 ac = IMVEC4(winColorStr);
     ImVec4 arrMC[] = {
-        MagicColor(ac, -0.5), MagicColor(ac, -0.4), MagicColor(ac, -0.3), MagicColor(ac, -0.2), MagicColor(ac, -0.1), ac,
+        //0-4
+        MagicColor(ac, -0.7), MagicColor(ac, -0.6), MagicColor(ac, -0.5), MagicColor(ac, -0.3), MagicColor(ac, -0.1),
+        ac,
+        //6-10
         MagicColor(ac, 0.1), MagicColor(ac, 0.2), MagicColor(ac, 0.3), MagicColor(ac, 0.4), MagicColor(ac, 0.5)
     };
     // 2. 核心背景色設置
+    colors[ImGuiCol_TitleBg] = arrMC[0];
+    colors[ImGuiCol_TitleBgActive] = arrMC[0];
+    colors[ImGuiCol_TitleBgCollapsed] = arrMC[0];
+
     // 視窗背景 (WindowBg) 與 標題列 (TitleBg) 都套用系統主色
-    colors[ImGuiCol_WindowBg] = arrMC[0];
-    colors[ImGuiCol_Border] = arrMC[1];
+    colors[ImGuiCol_WindowBg] = arrMC[1];
+    colors[ImGuiCol_ChildBg] = arrMC[2];
+    colors[ImGuiCol_Border] = arrMC[5];
 
-    colors[ImGuiCol_FrameBg] = arrMC[0];
-    colors[ImGuiCol_FrameBgHovered] = arrMC[3];
-    colors[ImGuiCol_FrameBgActive] = arrMC[2];
+    colors[ImGuiCol_FrameBg] = arrMC[4];
+    colors[ImGuiCol_FrameBgHovered] = arrMC[6];
+    colors[ImGuiCol_FrameBgActive] = arrMC[5];
         
-    colors[ImGuiCol_TitleBg] = arrMC[1];
-    colors[ImGuiCol_TitleBgActive] = arrMC[1];
-    colors[ImGuiCol_TitleBgCollapsed] = arrMC[1];
 
-    colors[ImGuiCol_TextDisabled] = arrMC[6];
+    colors[ImGuiCol_TextDisabled] = arrMC[10];
 
     colors[ImGuiCol_Tab] = arrMC[4];
-    colors[ImGuiCol_TabActive] = arrMC[3];
-    colors[ImGuiCol_TabHovered] = arrMC[5];
+    colors[ImGuiCol_TabHovered] = arrMC[6];
+    colors[ImGuiCol_TabActive] = arrMC[5];
 
 
     // 🚀 隱藏右下角 resize grip 的三條斜線（小三角圖示）：保留可拖拽 resize 的行為，
@@ -203,14 +208,14 @@ void Application::InitImGuiContext(float fScale)
 
     // 3. 自動計算「文字反差色」
     // 解析出 RGB 的 0.0f - 1.0f 數值
-    ImVec4 bg = colors[ImGuiCol_WindowBg];
+    ImVec4 bg = colors[ImGuiCol_ChildBg];
 
     // W3C 相對亮度公式 (Relative Luminance)
     // 綠色對人眼最敏感，藍色最不敏感，公式比例：R*0.299 + G*0.587 + B*0.114
     float luminance = (bg.x * 0.299f) + (bg.y * 0.587f) + (bg.z * 0.114f);
 
     // 如果背景亮度大於 0.5 (偏亮/淺色)，文字就用黑色；反之用白色
-    ImVec4 textColor = (luminance > 0.5f) ? ImVec4(0.0f, 0.0f, 0.0f, 1.0f) : ImVec4(1.0f, 1.0f, 1.0f, 1.0f);
+    ImVec4 textColor = (luminance > 0.5f) ? ImVec4(0.0f, 0.0f, 0.0f, 0.95f) : ImVec4(1.0f, 1.0f, 1.0f, 0.95f);
     ImVec4 disabledTextColor = ImVec4(textColor.x, textColor.y, textColor.z, 0.5f); // 半透明做為停用文字
 
     // 4. 套用文字反差色

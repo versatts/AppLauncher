@@ -1,85 +1,106 @@
-#include "TagBrowserAndSearchUI.h"
+ï»¿#include "TagBrowserAndSearchUI.h"
 #include "TagData.h"
 
 void TagBrowserAndSearchUI::Render(TagData* pTD, const ImVec2& size)
 {
     const char* childWindowId = "##TagBrowserAndSearchUI";
-    if (ImGui::BeginChild(childWindowId, size, true, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse)) {
-
-        // ================= ¶¥²¿È«¾Ö¹¤¾ßÓëËÑË÷À¸ =================
-        // 1. ×î×ó²à£ºË¢ĞÂ°´Å¥£¨ÖØĞÂ¶ÁÈ¡ÎÄ¼ş²¢±£Áôµ±Ç°ËÑË÷Ìõ¼şÖØĞÂ¶¨Î»£©
-        if (ImGui::Button(u8"ÖØĞÂÔØÈë##ReloadFiles")) {
+    // å¤–å±‚å®¹å™¨ä¾ç„¶ç¦ç”¨æ»šåŠ¨æ¡ï¼Œç”¨æ¥å›ºå®šé¡¶éƒ¨æœç´¢æ 
+    if (ImGui::BeginChild(childWindowId, size, true, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse))
+    {
+        // ================= 1. é¡¶éƒ¨å›ºå®šåŒºï¼šå…¨å±€å·¥å…·ä¸æœç´¢æ  =================
+        if (ImGui::Button(u8"é‡æ–°è½½å…¥##ReloadFiles")) {
             pTD->LoadFiles();
         }
 
-        // 2. ÖĞ¼ä£ºÕ³Ìù°´Å¥
         ImGui::SameLine();
-        if (ImGui::Button(u8"Õ³Ìù##PasteSearch")) {
+        if (ImGui::Button(u8"ç²˜è´´##PasteSearch")) {
             const char* clipText = ImGui::GetClipboardText();
             if (clipText && clipText[0] != '\0') {
                 strncpy_s(pTD->m_searchBuffer, sizeof(pTD->m_searchBuffer), clipText, _TRUNCATE);
-
-                // È¥³ıÕ³ÌùÎÄ±¾Ä©Î²¿ÉÄÜ¸½´øµÄ»»ĞĞ·û
                 size_t len = strlen(pTD->m_searchBuffer);
                 while (len > 0 && (pTD->m_searchBuffer[len - 1] == '\r' || pTD->m_searchBuffer[len - 1] == '\n')) {
                     pTD->m_searchBuffer[--len] = '\0';
                 }
-
                 pTD->SearchAndLocate();
             }
         }
 
-        // 3. ÓÒ²à£ºËÑË÷ÊäÈë¿ò£¨Õ¼ÂúÍ¬ĞĞÊ£Óà¿í¶È£©
         ImGui::SameLine();
         ImGui::SetNextItemWidth(-FLT_MIN);
-        if (ImGui::InputTextWithHint("##GlobalSearch", u8"ÊäÈë¹Ø¼ü×Ö²éÕÒ²¢¶¨Î»...", pTD->m_searchBuffer, sizeof(pTD->m_searchBuffer))) {
+        if (ImGui::InputTextWithHint("##GlobalSearch", u8"è¾“å…¥å…³é”®å­—æŸ¥æ‰¾å¹¶å®šä½...", pTD->m_searchBuffer, sizeof(pTD->m_searchBuffer))) {
             pTD->SearchAndLocate();
         }
         ImGui::Separator();
 
+        // ================= 2. é«˜åº¦è®¡ç®—ä¸æ»šåŠ¨åˆ¤å®š =================
         float availableHeight = ImGui::GetContentRegionAvail().y;
-        float headersHeight = ImGui::GetFrameHeightWithSpacing() * 2.0f + ImGui::GetStyle().ItemSpacing.y * 2.0f;
-        int nFile = pTD->m_arrFile.size();
-        float oneHeight = (availableHeight - headersHeight) / nFile;
-        if (oneHeight < 50.0f) oneHeight = 50.0f;
+        float iconw = 24.0f;
+        float itemSpacingY = ImGui::GetStyle().ItemSpacing.y;
+        float headerLineHeight = (std::max)(ImGui::GetFrameHeight(), iconw) + itemSpacingY;
 
-        float iconw = 24;
-        for (int i = 0; i < nFile; i++)
+        int nFile = static_cast<int>(pTD->m_arrFile.size());
+        float oneHeight = 0.0f;
+        int nSpace = 2;
+        bool needListScroll = false;
+
+        if (nFile > 0)
         {
-            ImGui::PushID(i);
-            ImGui::AlignTextToFramePadding();
-            ImGui::Image(pTD->m_texFile, ImVec2(iconw, iconw));
-            ImGui::SameLine();
-            ImGui::Text(u8"%s (¹² %zu ĞĞ)", pTD->m_arrFile[i].c_str(), pTD->m_allFileLines[i].size());
-            ImGui::SameLine();
-            if (ImGui::Button(u8"ÉÏÒ»¸ö##InfodicPrev")) {
-                pTD->m_vInfodicSearch[i].PrevMatch();
-            }
-            ImGui::SameLine();
-            if (ImGui::Button(u8"ÏÂÒ»¸ö##InfodicNext")) {
-                pTD->m_vInfodicSearch[i].NextMatch();
-            }
-            if (!pTD->m_vInfodicSearch[i].matchedLines.empty()) {
-                ImGui::SameLine();
-                ImGui::TextColored(ImVec4(0.4f, 0.9f, 0.4f, 1.0f), u8"(%d/%zu)",
-                    pTD->m_vInfodicSearch[i].currentMatchIdx + 1, pTD->m_vInfodicSearch[i].matchedLines.size());
-            }
-
-            RenderTextWithLineNumbers(
-                "##InfodicLines",
-                pTD,
-                pTD->m_allFileLines[i],
-                ImVec2(-FLT_MIN, oneHeight),
-                pTD->m_vInfodicSearch[i]
-            );
-
-            ImGui::PopID();
-            if (i < nFile - 1)
-            {
-                ImGui::Separator();
+            oneHeight = (availableHeight + itemSpacingY) / nFile - headerLineHeight - itemSpacingY * (1 + nSpace);
+            if (oneHeight < 50.5f) {
+                oneHeight = 50.5f;
+                needListScroll = true; // å•å—é«˜åº¦è§¦åº•ï¼Œå¼€å¯å¤–å±‚åˆ—è¡¨å®¹å™¨çš„å‚ç›´æ»šåŠ¨
             }
         }
-     
+
+        // ================= 3. ä¸‹æ–¹å¤šæ–‡ä»¶åˆ—è¡¨å®¹å™¨ï¼ˆæ”¯æŒåŠ¨æ€æ»šåŠ¨ï¼‰ =================
+        ImGuiWindowFlags listFlags = needListScroll
+            ? ImGuiWindowFlags_None
+            : (ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+
+        // æ— è¾¹æ¡†å­çª—å£ï¼ˆfalseï¼‰ï¼Œå¡«æ»¡å‰©ä½™å…¨éƒ¨ç©ºé—´
+        if (ImGui::BeginChild("##FileListScrollArea", ImVec2(-FLT_MIN, -FLT_MIN), false, listFlags))
+        {
+            for (int i = 0; i < nFile; i++)
+            {
+                for (int j = 0; j < nSpace; j++)
+                {
+                    ImGui::Spacing();
+                }
+
+                ImGui::PushID(i);
+                ImGui::AlignTextToFramePadding();
+
+                if (ImGui::Button(u8"ä¸Šä¸€ä¸ª##InfodicPrev")) {
+                    pTD->m_vInfodicSearch[i].PrevMatch();
+                }
+                ImGui::SameLine();
+                if (ImGui::Button(u8"ä¸‹ä¸€ä¸ª##InfodicNext")) {
+                    pTD->m_vInfodicSearch[i].NextMatch();
+                }
+
+                ImGui::SameLine();
+                ImGui::Image(pTD->m_texFile, ImVec2(iconw, iconw));
+                ImGui::SameLine();
+                ImGui::TextDisabled(u8"%s (å…± %zu è¡Œ)", pTD->m_arrFile[i].c_str(), pTD->m_allFileLines[i].size());
+
+                if (!pTD->m_vInfodicSearch[i].matchedLines.empty()) {
+                    ImGui::SameLine();
+                    ImGui::TextColored(ImVec4(0.4f, 0.9f, 0.4f, 1.0f), u8"(%d/%zu)",
+                        pTD->m_vInfodicSearch[i].currentMatchIdx + 1, pTD->m_vInfodicSearch[i].matchedLines.size());
+                }
+
+                RenderTextWithLineNumbers(
+                    "##InfodicLines",
+                    pTD,
+                    pTD->m_allFileLines[i],
+                    ImVec2(-FLT_MIN, oneHeight),
+                    pTD->m_vInfodicSearch[i]
+                );
+
+                ImGui::PopID();
+            }
+        }
+        ImGui::EndChild();
     }
     ImGui::EndChild();
 }
@@ -88,12 +109,12 @@ void TagBrowserAndSearchUI::RenderTextWithLineNumbers( const char* id, TagData* 
 {
     if (ImGui::BeginChild(id, size, true, ImGuiWindowFlags_HorizontalScrollbar)) {
         if (lines.empty()) {
-            ImGui::TextDisabled(u8"(¿ÕÎÄ¼ş)");
+            ImGui::TextDisabled(u8"(ç©ºæ–‡ä»¶)");
             ImGui::EndChild();
             return;
         }
 
-        // Ö§³ÖÔÚ¾Û½¹×´Ì¬ÏÂ°´ Ctrl + C ¸´ÖÆµ±Ç°Ñ¡ÖĞÕûĞĞ
+        // æ”¯æŒåœ¨èšç„¦çŠ¶æ€ä¸‹æŒ‰ Ctrl + C å¤åˆ¶å½“å‰é€‰ä¸­æ•´è¡Œ
         if (ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows) &&
             ImGui::GetIO().KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_C)) {
             if (searchState.selectedLine >= 0 && searchState.selectedLine < static_cast<int>(lines.size())) {
@@ -101,7 +122,7 @@ void TagBrowserAndSearchUI::RenderTextWithLineNumbers( const char* id, TagData* 
             }
         }
 
-        // ¼ÆËãĞĞºÅÀ¸¿í¶È
+        // è®¡ç®—è¡Œå·æ å®½åº¦
         int maxDigits = 1;
         size_t tempCount = lines.size();
         while (tempCount >= 10) {
@@ -115,7 +136,7 @@ void TagBrowserAndSearchUI::RenderTextWithLineNumbers( const char* id, TagData* 
         float lineHeight = ImGui::GetTextLineHeightWithSpacing();
         int currentTargetLine = searchState.GetCurrentTargetLine();
 
-        // ´¥·¢Ò»´ÎĞÔ¹ö¶¯¶¨Î»
+        // è§¦å‘ä¸€æ¬¡æ€§æ»šåŠ¨å®šä½
         if (searchState.needScroll && currentTargetLine >= 0 && currentTargetLine < static_cast<int>(lines.size())) {
             float targetY = currentTargetLine * lineHeight - ImGui::GetWindowHeight() * 0.4f;
             if (targetY < 0.0f) targetY = 0.0f;
@@ -140,7 +161,7 @@ void TagBrowserAndSearchUI::RenderTextWithLineNumbers( const char* id, TagData* 
                     row
                 );
 
-                // »æÖÆËÑË÷¸ßÁÁ±³¾°
+                // ç»˜åˆ¶æœç´¢é«˜äº®èƒŒæ™¯
                 if (isCurrentTarget) {
                     drawList->AddRectFilled(
                         ImVec2(rowScreenPos.x, rowScreenPos.y),
@@ -156,12 +177,12 @@ void TagBrowserAndSearchUI::RenderTextWithLineNumbers( const char* id, TagData* 
                     );
                 }
 
-                // »æÖÆ»ÒÉ«ĞĞºÅ
+                // ç»˜åˆ¶ç°è‰²è¡Œå·
                 char lineNumBuf[32];
                 snprintf(lineNumBuf, sizeof(lineNumBuf), "%*d ", maxDigits, row + 1);
                 ImGui::TextColored(ImVec4(0.55f, 0.55f, 0.55f, 1.0f), "%s", lineNumBuf);
 
-                // »æÖÆÕıÎÄÓë½»»¥
+                // ç»˜åˆ¶æ­£æ–‡ä¸äº¤äº’
                 ImGui::SameLine(gutterWidth);
                 ImGui::PushID(row);
 
@@ -178,17 +199,17 @@ void TagBrowserAndSearchUI::RenderTextWithLineNumbers( const char* id, TagData* 
                     ImGui::PopStyleColor();
                 }
 
-                // ÓÒ¼ü²Ëµ¥£º×Ô¶¯·Ö´Ê²¢µã»÷¸´ÖÆ´ÊÌõ
+                // å³é”®èœå•ï¼šè‡ªåŠ¨åˆ†è¯å¹¶ç‚¹å‡»å¤åˆ¶è¯æ¡
                 if (ImGui::BeginPopupContextItem()) {
                     if (searchState.selectedLine != row || searchState.currentTokens.empty()) {
                         pTD->SelectLine(lines, searchState, row);
                     }
 
-                    ImGui::TextDisabled(u8"µã»÷¸´ÖÆ´ÊÌõ (µÚ %d ĞĞ):", row + 1);
+                    ImGui::TextDisabled(u8"ç‚¹å‡»å¤åˆ¶è¯æ¡ (ç¬¬ %d è¡Œ):", row + 1);
                     ImGui::Separator();
 
                     if (searchState.currentTokens.empty()) {
-                        ImGui::TextDisabled(u8"(ÎŞÓĞĞ§´ÊÌõ)");
+                        ImGui::TextDisabled(u8"(æ— æœ‰æ•ˆè¯æ¡)");
                     }
                     else {
                         for (size_t i = 0; i < searchState.currentTokens.size(); ++i) {
@@ -201,7 +222,7 @@ void TagBrowserAndSearchUI::RenderTextWithLineNumbers( const char* id, TagData* 
                     }
 
                     ImGui::Separator();
-                    if (ImGui::MenuItem(u8"¸´ÖÆÕûĞĞÄÚÈİ")) {
+                    if (ImGui::MenuItem(u8"å¤åˆ¶æ•´è¡Œå†…å®¹")) {
                         ImGui::SetClipboardText(lines[row].c_str());
                     }
 

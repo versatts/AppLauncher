@@ -60,9 +60,6 @@ std::vector<std::string> AppData::ParseFilePath()
                 }
                 start = end + 1;
             }
-
-            // 找到并解析第一个 .path 文件后即可结束（如果允许存在多个 .path 文件，去掉此 break 即可）
-            break;
         }
     }
 

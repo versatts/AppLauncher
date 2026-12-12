@@ -61,6 +61,7 @@ std::vector<std::string> TagData::SplitLines(const std::string& content) {
 void TagData::LoadFiles()
 {
     m_vInfodicSearch.resize(m_arrFile.size());
+    m_allFileLines.clear();
     for (auto a : m_arrFile)
     {
         m_allFileLines.push_back(SplitLines(ReadTextFile(a)));
