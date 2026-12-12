@@ -1,34 +1,34 @@
-﻿#include "TagBrowserAndSearchUI.h"
-#include "TagData.h"
+﻿#include "BrowserAndSearchUI.h"
+#include "FileData.h"
 
-void TagBrowserAndSearchUI::Render(TagData* pTD, const ImVec2& size)
+void BrowserAndSearchUI::Render(FileData* pFD, const ImVec2& size)
 {
-    const char* childWindowId = "##TagBrowserAndSearchUI";
+    const char* childWindowId = "##BrowserAndSearchUI";
     // 外层容器依然禁用滚动条，用来固定顶部搜索栏
     if (ImGui::BeginChild(childWindowId, size, true, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse))
     {
         // ================= 1. 顶部固定区：全局工具与搜索栏 =================
         if (ImGui::Button(u8"重新载入##ReloadFiles")) {
-            pTD->LoadFiles();
+            pFD->LoadFiles();
         }
 
         ImGui::SameLine();
         if (ImGui::Button(u8"粘贴##PasteSearch")) {
             const char* clipText = ImGui::GetClipboardText();
             if (clipText && clipText[0] != '\0') {
-                strncpy_s(pTD->m_searchBuffer, sizeof(pTD->m_searchBuffer), clipText, _TRUNCATE);
-                size_t len = strlen(pTD->m_searchBuffer);
-                while (len > 0 && (pTD->m_searchBuffer[len - 1] == '\r' || pTD->m_searchBuffer[len - 1] == '\n')) {
-                    pTD->m_searchBuffer[--len] = '\0';
+                strncpy_s(pFD->m_searchBuffer, sizeof(pFD->m_searchBuffer), clipText, _TRUNCATE);
+                size_t len = strlen(pFD->m_searchBuffer);
+                while (len > 0 && (pFD->m_searchBuffer[len - 1] == '\r' || pFD->m_searchBuffer[len - 1] == '\n')) {
+                    pFD->m_searchBuffer[--len] = '\0';
                 }
-                pTD->SearchAndLocate();
+                pFD->SearchAndLocate();
             }
         }
 
         ImGui::SameLine();
         ImGui::SetNextItemWidth(-FLT_MIN);
-        if (ImGui::InputTextWithHint("##GlobalSearch", u8"输入关键字查找并定位...", pTD->m_searchBuffer, sizeof(pTD->m_searchBuffer))) {
-            pTD->SearchAndLocate();
+        if (ImGui::InputTextWithHint("##GlobalSearch", u8"输入关键字查找并定位...", pFD->m_searchBuffer, sizeof(pFD->m_searchBuffer))) {
+            pFD->SearchAndLocate();
         }
         ImGui::Separator();
 
@@ -38,7 +38,7 @@ void TagBrowserAndSearchUI::Render(TagData* pTD, const ImVec2& size)
         float itemSpacingY = ImGui::GetStyle().ItemSpacing.y;
         float headerLineHeight = (std::max)(ImGui::GetFrameHeight(), iconw) + itemSpacingY;
 
-        int nFile = static_cast<int>(pTD->m_arrFile.size());
+        int nFile = static_cast<int>(pFD->m_arrFile.size());
         float oneHeight = 0.0f;
         int nSpace = 2;
         bool needListScroll = false;
@@ -71,30 +71,30 @@ void TagBrowserAndSearchUI::Render(TagData* pTD, const ImVec2& size)
                 ImGui::AlignTextToFramePadding();
 
                 if (ImGui::Button(u8"上一个##InfodicPrev")) {
-                    pTD->m_vInfodicSearch[i].PrevMatch();
+                    pFD->m_vInfodicSearch[i].PrevMatch();
                 }
                 ImGui::SameLine();
                 if (ImGui::Button(u8"下一个##InfodicNext")) {
-                    pTD->m_vInfodicSearch[i].NextMatch();
+                    pFD->m_vInfodicSearch[i].NextMatch();
                 }
 
                 ImGui::SameLine();
-                ImGui::Image(pTD->m_texFile, ImVec2(iconw, iconw));
+                ImGui::Image(pFD->m_texFile, ImVec2(iconw, iconw));
                 ImGui::SameLine();
-                ImGui::TextDisabled(u8"%s (共 %zu 行)", pTD->m_arrFile[i].c_str(), pTD->m_allFileLines[i].size());
+                ImGui::TextDisabled(u8"%s (共 %zu 行)", pFD->m_arrFile[i].c_str(), pFD->m_allFileLines[i].size());
 
-                if (!pTD->m_vInfodicSearch[i].matchedLines.empty()) {
+                if (!pFD->m_vInfodicSearch[i].matchedLines.empty()) {
                     ImGui::SameLine();
                     ImGui::TextColored(ImVec4(0.4f, 0.9f, 0.4f, 1.0f), u8"(%d/%zu)",
-                        pTD->m_vInfodicSearch[i].currentMatchIdx + 1, pTD->m_vInfodicSearch[i].matchedLines.size());
+                        pFD->m_vInfodicSearch[i].currentMatchIdx + 1, pFD->m_vInfodicSearch[i].matchedLines.size());
                 }
 
                 RenderTextWithLineNumbers(
                     "##InfodicLines",
-                    pTD,
-                    pTD->m_allFileLines[i],
+                    pFD,
+                    pFD->m_allFileLines[i],
                     ImVec2(-FLT_MIN, oneHeight),
-                    pTD->m_vInfodicSearch[i]
+                    pFD->m_vInfodicSearch[i]
                 );
 
                 ImGui::PopID();
@@ -105,7 +105,7 @@ void TagBrowserAndSearchUI::Render(TagData* pTD, const ImVec2& size)
     ImGui::EndChild();
 }
 
-void TagBrowserAndSearchUI::RenderTextWithLineNumbers( const char* id, TagData* pTD, const std::vector<std::string>& lines, ImVec2 size, FileSearchState& searchState)
+void BrowserAndSearchUI::RenderTextWithLineNumbers( const char* id, FileData* pFD, const std::vector<std::string>& lines, ImVec2 size, FileSearchState& searchState)
 {
     if (ImGui::BeginChild(id, size, true, ImGuiWindowFlags_HorizontalScrollbar)) {
         if (lines.empty()) {
@@ -192,7 +192,7 @@ void TagBrowserAndSearchUI::RenderTextWithLineNumbers( const char* id, TagData* 
                 }
 
                 if (ImGui::Selectable(lines[row].c_str(), isSelected, ImGuiSelectableFlags_SpanAllColumns)) {
-                    pTD->SelectLine(lines, searchState, row);
+                    pFD->SelectLine(lines, searchState, row);
                 }
 
                 if (isCurrentTarget) {
@@ -202,7 +202,7 @@ void TagBrowserAndSearchUI::RenderTextWithLineNumbers( const char* id, TagData* 
                 // 右键菜单：自动分词并点击复制词条
                 if (ImGui::BeginPopupContextItem()) {
                     if (searchState.selectedLine != row || searchState.currentTokens.empty()) {
-                        pTD->SelectLine(lines, searchState, row);
+                        pFD->SelectLine(lines, searchState, row);
                     }
 
                     ImGui::TextDisabled(u8"点击复制词条 (第 %d 行):", row + 1);

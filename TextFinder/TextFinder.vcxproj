@@ -24,6 +24,7 @@
     <ProjectGuid>{967eaeda-653c-491c-ad8a-0c33f227d5c2}</ProjectGuid>
     <RootNamespace>TagTool</RootNamespace>
     <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+    <ProjectName>TextFinder</ProjectName>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'" Label="Configuration">
@@ -143,9 +144,9 @@
     <ClInclude Include="AppData.h" />
     <ClInclude Include="framework.h" />
     <ClInclude Include="Resource.h" />
-    <ClInclude Include="TagBrowserAndSearchUI.h" />
-    <ClInclude Include="TagData.h" />
-    <ClInclude Include="TagTool.h" />
+    <ClInclude Include="BrowserAndSearchUI.h" />
+    <ClInclude Include="FileData.h" />
+    <ClInclude Include="TextFinder.h" />
     <ClInclude Include="targetver.h" />
   </ItemGroup>
   <ItemGroup>
@@ -155,16 +156,16 @@
     <ClCompile Include="..\ImGuiCustom\CustomUI.cpp" />
     <ClCompile Include="..\ImGuiCustom\ImGuiObj.cpp" />
     <ClCompile Include="AppData.cpp" />
-    <ClCompile Include="TagBrowserAndSearchUI.cpp" />
-    <ClCompile Include="TagData.cpp" />
-    <ClCompile Include="TagTool.cpp" />
+    <ClCompile Include="BrowserAndSearchUI.cpp" />
+    <ClCompile Include="FileData.cpp" />
+    <ClCompile Include="TextFinder.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <ResourceCompile Include="TagTool.rc" />
+    <ResourceCompile Include="TextFinder.rc" />
   </ItemGroup>
   <ItemGroup>
     <Image Include="small.ico" />
-    <Image Include="TagTool.ico" />
+    <Image Include="TextFinder.ico" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

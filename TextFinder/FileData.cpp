@@ -1,10 +1,10 @@
-#include "TagData.h"
+#include "FileData.h"
 #include <fstream>
 #include <sstream>
 #include <filesystem> // 需要 C++17 標準
 #include <cctype>
 
-std::string TagData::ReadTextFile(const std::string& filePath) {
+std::string FileData::ReadTextFile(const std::string& filePath) {
     std::ifstream file(filePath, std::ios::in | std::ios::binary);
     if (!file.is_open()) {
         return "[Error] 無法打開文件: " + filePath;
@@ -44,7 +44,7 @@ std::string TagData::ReadTextFile(const std::string& filePath) {
     // 4. 默認按普通 UTF-8 返回
     return raw;
 }
-std::vector<std::string> TagData::SplitLines(const std::string& content) {
+std::vector<std::string> FileData::SplitLines(const std::string& content) {
     std::vector<std::string> lines;
     std::istringstream stream(content);
     std::string line;
@@ -58,7 +58,7 @@ std::vector<std::string> TagData::SplitLines(const std::string& content) {
     return lines;
 }
 
-void TagData::LoadFiles()
+void FileData::LoadFiles()
 {
     m_vInfodicSearch.resize(m_arrFile.size());
     m_allFileLines.clear();
@@ -99,7 +99,7 @@ static void SearchInLines(const std::vector<std::string>& lines, const std::stri
     }
 }
 
-void TagData::SearchAndLocate() {
+void FileData::SearchAndLocate() {
     std::string query(m_searchBuffer);
 
     int i = 0;
@@ -111,7 +111,7 @@ void TagData::SearchAndLocate() {
 }
 
 
-void TagData::SelectLine(const std::vector<std::string>& lines, FileSearchState& state, int lineIdx) {
+void FileData::SelectLine(const std::vector<std::string>& lines, FileSearchState& state, int lineIdx) {
     state.selectedLine = lineIdx;
     if (lineIdx >= 0 && lineIdx < static_cast<int>(lines.size())) {
         state.currentTokens = TokenizeLine(lines[lineIdx]);
@@ -125,7 +125,7 @@ void TagData::SelectLine(const std::vector<std::string>& lines, FileSearchState&
 // 【独立分词函数】
 // 1. 提取行内所有完整的 (...) 整体（支持嵌套与多组独立括号），按出现顺序排在最前面
 // 2. 其余按 ',' ')' '(' 空格 制表符 '=' 分割，丢弃分隔符
-std::vector<std::string> TagData::TokenizeLine(const std::string& line) {
+std::vector<std::string> FileData::TokenizeLine(const std::string& line) {
     std::vector<std::string> tokens;
     const std::string delimiters = ",)( \t\r\n=";
 

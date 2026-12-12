@@ -1,6 +1,6 @@
 #pragma once
 #include "Application.h"
-#include "TagData.h"
+#include "FileData.h"
 #include "ResLoader.h"
 class AppData : public Application
 {
@@ -11,7 +11,7 @@ public:
 
 	std::vector<std::string> ParseFilePath();
 
-	TagData m_tag;
+	FileData m_file;
 
 	ResLoader m_res;
 };

@@ -30,7 +30,7 @@
     <ClInclude Include="Resource.h">
       <Filter>头文件</Filter>
     </ClInclude>
-    <ClInclude Include="TagTool.h">
+    <ClInclude Include="TextFinder.h">
       <Filter>头文件</Filter>
     </ClInclude>
     <ClInclude Include="..\Common\AppConfig.h">
@@ -45,13 +45,13 @@
     <ClInclude Include="..\ImGuiCustom\ImGuiObj.h">
       <Filter>ImGuiCustom</Filter>
     </ClInclude>
-    <ClInclude Include="TagBrowserAndSearchUI.h">
+    <ClInclude Include="BrowserAndSearchUI.h">
       <Filter>头文件</Filter>
     </ClInclude>
     <ClInclude Include="AppData.h">
       <Filter>头文件</Filter>
     </ClInclude>
-    <ClInclude Include="TagData.h">
+    <ClInclude Include="FileData.h">
       <Filter>头文件</Filter>
     </ClInclude>
     <ClInclude Include="..\Common\ResLoader.h">
@@ -59,7 +59,7 @@
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="TagTool.cpp">
+    <ClCompile Include="TextFinder.cpp">
       <Filter>源文件</Filter>
     </ClCompile>
     <ClCompile Include="..\Common\AppConfig.cpp">
@@ -74,13 +74,13 @@
     <ClCompile Include="..\ImGuiCustom\ImGuiObj.cpp">
       <Filter>ImGuiCustom</Filter>
     </ClCompile>
-    <ClCompile Include="TagBrowserAndSearchUI.cpp">
+    <ClCompile Include="BrowserAndSearchUI.cpp">
       <Filter>源文件</Filter>
     </ClCompile>
     <ClCompile Include="AppData.cpp">
       <Filter>源文件</Filter>
     </ClCompile>
-    <ClCompile Include="TagData.cpp">
+    <ClCompile Include="FileData.cpp">
       <Filter>源文件</Filter>
     </ClCompile>
     <ClCompile Include="..\Common\ResLoader.cpp">
@@ -88,7 +88,7 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
-    <ResourceCompile Include="TagTool.rc">
+    <ResourceCompile Include="TextFinder.rc">
       <Filter>资源文件</Filter>
     </ResourceCompile>
   </ItemGroup>
@@ -96,7 +96,7 @@
     <Image Include="small.ico">
       <Filter>资源文件</Filter>
     </Image>
-    <Image Include="TagTool.ico">
+    <Image Include="TextFinder.ico">
       <Filter>资源文件</Filter>
     </Image>
   </ItemGroup>

@@ -70,8 +70,8 @@ void AppData::Init()
 {
     GetExeDirectory();
 
-    m_tag.m_arrFile = ParseFilePath();
-    m_tag.LoadFiles();
+    m_file.m_arrFile = ParseFilePath();
+    m_file.LoadFiles();
 
     m_res.m_pDevice = m_pD;
     std::wstring path = L"C:\\Windows\\System32\\shell32.dll";//compstui.dll";
@@ -79,6 +79,6 @@ void AppData::Init()
     int idx = 55;//54;
     if (m_res.m_vSysIcon.size() > idx)
     {
-        m_tag.m_texFile = (ImTextureID)m_res.m_vSysIcon[idx].pSRV;
+        m_file.m_texFile = (ImTextureID)m_res.m_vSysIcon[idx].pSRV;
     }
 }

@@ -27,8 +27,8 @@ static bool g_HasFinalGeometry = false;
 static bool g_bStart = false;
 #include "AppConfig.h"
 #include "AppData.h"
-#include "TagBrowserAndSearchUI.h"
-AppConfig gCfg(L"TagTool");
+#include "BrowserAndSearchUI.h"
+AppConfig gCfg(L"TextFinder");
 AppData theApp;
 // Data
 static bool g_SwapChainOccluded = false;
@@ -399,7 +399,7 @@ void RenderOneFrame()
             }
 
             ImVec2 availSize = ImGui::GetContentRegionAvail();
-            TagBrowserAndSearchUI::Render(&theApp.m_tag, availSize);
+            BrowserAndSearchUI::Render(&theApp.m_file, availSize);
 
 
             ImGui::End();

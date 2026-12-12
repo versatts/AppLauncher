@@ -48,7 +48,7 @@ struct FileSearchState {
 #ifndef ImTextureID
 typedef unsigned long long ImTextureID;
 #endif
-class TagData
+class FileData
 {
 public:
 	ImTextureID m_texFile = 0;
