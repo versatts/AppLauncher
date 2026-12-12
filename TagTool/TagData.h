@@ -1,0 +1,77 @@
+#pragma once
+#include <windows.h>
+#include <string>
+#include <vector>
+#include <algorithm>
+
+struct FileSearchState {
+    std::vector<int> matchedLines;          // 所有匹配到的行号（0-based，严格升序）
+    int currentMatchIdx = -1;               // 当前定位的匹配项索引（-1 表示无）
+    int selectedLine = -1;                  // 当前选中的行号
+    bool needScroll = false;                // 是否需要触发滚动定位
+    std::vector<std::string> currentTokens; // 当前选中/右键行的自动分词结果
+
+    int GetCurrentTargetLine() const {
+        if (currentMatchIdx >= 0 && currentMatchIdx < static_cast<int>(matchedLines.size())) {
+            return matchedLines[currentMatchIdx];
+        }
+        return -1;
+    }
+
+    void PrevMatch() {
+        if (matchedLines.empty()) return;
+        int count = static_cast<int>(matchedLines.size());
+        currentMatchIdx = (currentMatchIdx - 1 + count) % count;
+        selectedLine = GetCurrentTargetLine();
+        currentTokens.clear(); // 清空旧词条缓存，确保右键时重新分词
+        needScroll = true;
+    }
+
+    void NextMatch() {
+        if (matchedLines.empty()) return;
+        int count = static_cast<int>(matchedLines.size());
+        currentMatchIdx = (currentMatchIdx + 1) % count;
+        selectedLine = GetCurrentTargetLine();
+        currentTokens.clear(); // 清空旧词条缓存，确保右键时重新分词
+        needScroll = true;
+    }
+
+    void Clear() {
+        matchedLines.clear();
+        currentMatchIdx = -1;
+        selectedLine = -1;
+        needScroll = false;
+        currentTokens.clear();
+    }
+};
+
+class TagData
+{
+public:
+    /************ load *************/
+	// 從當前 exe 目錄加載兩個文件
+	void LoadFiles();
+
+    std::string m_arrFile[2];
+    std::string m_infodicContent;
+    std::string m_languageContent;
+    std::vector<std::string> m_infodicLines;
+    std::vector<std::string> m_languageLines;
+
+    // 輔助函數：讀取純文本文件內容
+    std::string ReadTextFile(const std::string& filePath);
+    std::vector<std::string> SplitLines(const std::string& content);
+
+    /************* search *************/
+    // 搜索状态数据
+    char m_searchBuffer[256] = "";
+    FileSearchState m_infodicSearch;
+    FileSearchState m_languageSearch;
+    // 执行搜索并更新目标行号
+    void SearchAndLocate();
+    // 选中某一行并刷新分词缓存
+    void SelectLine(const std::vector<std::string>& lines, FileSearchState& state, int lineIdx);
+    // 【独立分词函数】按规则分割字符串并丢弃分隔符，后续可直接在此修改规则
+    static std::vector<std::string> TokenizeLine(const std::string& line);
+};
+

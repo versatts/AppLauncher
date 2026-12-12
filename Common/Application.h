@@ -24,4 +24,3 @@ public:
 	std::vector<ImFont*> m_vFont;
 };
 
-extern Application theApp;
