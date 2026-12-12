@@ -17,6 +17,17 @@ ResLoader::~ResLoader()
     }
 }
 
+void ResLoader::ReleaseUseless()
+{
+    m_vResInUse;
+    for (auto a : m_vRes)
+    {
+        if(std::find(m_vResInUse.begin(), m_vResInUse.end(), a) == m_vResInUse.end())
+            a->Release();
+    }
+    m_vRes = m_vResInUse;
+}
+
 // ============================================================
 // ============================================================
 // 🚀 高質量 area-average（box）縮放 32bpp BGRA 像素。

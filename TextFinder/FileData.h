@@ -52,9 +52,13 @@ class FileData
 {
 public:
 	ImTextureID m_texFile = 0;
+	ImTextureID m_texTitle = 0;
+	ImTextureID m_texPrev = 0;
 
+    std::string m_sAppPath;
     /************ load *************/
 	// 從當前 exe 目錄加載兩個文件
+    std::vector<std::string> ParseFilePath();
 	void LoadFiles();
 
     std::vector<std::string> m_arrFile;

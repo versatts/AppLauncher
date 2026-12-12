@@ -19,9 +19,9 @@ std::string GetWindowsAccentColor() {
         &dataSize
     );
 
-    // 如果讀取失敗，預設返回 Windows 經典藍色 "#0078D7"
+    // 如果讀取失敗
     if (status != ERROR_SUCCESS) {
-        return "#0078D7";
+        return "#7092BE";
     }
 
     // 註冊表中的格式通常為 ABGR (0xAABBGGRR)
@@ -260,7 +260,8 @@ void Application::InitImGuiContext(float fScale)
     // 檢查檔案是否存在，避免因設定錯誤字體導致崩潰
     ImFont* fontDefault = nullptr;
     float fs = fontSize;
-    for (int i = 0; i < 5; i++)
+    int nFont = 0;
+    for (int i = 0; i < nFont; i++)
     {
         ImFont* font = nullptr;
         if (fontSize > i * 2)

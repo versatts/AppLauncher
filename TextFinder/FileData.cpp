@@ -3,6 +3,7 @@
 #include <sstream>
 #include <filesystem> // 需要 C++17 標準
 #include <cctype>
+namespace fs = std::filesystem;
 
 std::string FileData::ReadTextFile(const std::string& filePath) {
     std::ifstream file(filePath, std::ios::in | std::ios::binary);
@@ -58,8 +59,58 @@ std::vector<std::string> FileData::SplitLines(const std::string& content) {
     return lines;
 }
 
+std::vector<std::string> FileData::ParseFilePath()
+{
+    std::vector<std::string> resultPaths;
+
+    std::error_code ec;
+    if (!fs::exists(m_sAppPath, ec) || !fs::is_directory(m_sAppPath, ec)) {
+        return resultPaths;
+    }
+
+    // 1. 遍历 m_sAppPath 同级目录，查找后缀为 .path 的文件
+    for (const auto& entry : fs::directory_iterator(m_sAppPath, ec)) {
+        if (!entry.is_regular_file(ec)) {
+            continue;
+        }
+
+        fs::path filePath = entry.path();
+        if (filePath.extension() == ".path") {
+            // 获取去掉 ".path" 后缀后的纯文件名
+            // 例如 "..@abc@infodic.h#..@abc@def@language.ini.path" -> "..@abc@infodic.h#..@abc@def@language.ini"
+            std::string rawStem = filePath.stem().string();
+
+            // 2. 按 '#' 分割多个路径片段
+            size_t start = 0;
+            while (start <= rawStem.size()) {
+                size_t end = rawStem.find('#', start);
+                std::string segment = (end == std::string::npos)
+                    ? rawStem.substr(start)
+                    : rawStem.substr(start, end - start);
+
+                if (!segment.empty()) {
+                    // 3. 将 '@' 替换为 '\\'
+                    std::replace(segment.begin(), segment.end(), '@', '\\');
+
+                    // 4. 与 m_sAppPath（结尾已包含 '\\'）拼接，并规范化路径（自动消除多余的 "..\\"）
+                    fs::path fullPath = fs::path(m_sAppPath + segment).lexically_normal();
+                    resultPaths.push_back(fullPath.string());
+                }
+
+                if (end == std::string::npos) {
+                    break;
+                }
+                start = end + 1;
+            }
+        }
+    }
+
+    return resultPaths;
+}
 void FileData::LoadFiles()
 {
+    m_arrFile = ParseFilePath();
+
     m_vInfodicSearch.resize(m_arrFile.size());
     m_allFileLines.clear();
     for (auto a : m_arrFile)

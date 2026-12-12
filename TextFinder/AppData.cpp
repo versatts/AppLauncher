@@ -17,68 +17,38 @@ std::string AppData::GetExeDirectory()
     return m_sAppPath;
 }
 
-std::vector<std::string> AppData::ParseFilePath()
-{
-    std::vector<std::string> resultPaths;
 
-    std::error_code ec;
-    if (!fs::exists(m_sAppPath, ec) || !fs::is_directory(m_sAppPath, ec)) {
-        return resultPaths;
-    }
-
-    // 1. 遍历 m_sAppPath 同级目录，查找后缀为 .path 的文件
-    for (const auto& entry : fs::directory_iterator(m_sAppPath, ec)) {
-        if (!entry.is_regular_file(ec)) {
-            continue;
-        }
-
-        fs::path filePath = entry.path();
-        if (filePath.extension() == ".path") {
-            // 获取去掉 ".path" 后缀后的纯文件名
-            // 例如 "..@abc@infodic.h#..@abc@def@language.ini.path" -> "..@abc@infodic.h#..@abc@def@language.ini"
-            std::string rawStem = filePath.stem().string();
-
-            // 2. 按 '#' 分割多个路径片段
-            size_t start = 0;
-            while (start <= rawStem.size()) {
-                size_t end = rawStem.find('#', start);
-                std::string segment = (end == std::string::npos)
-                    ? rawStem.substr(start)
-                    : rawStem.substr(start, end - start);
-
-                if (!segment.empty()) {
-                    // 3. 将 '@' 替换为 '\\'
-                    std::replace(segment.begin(), segment.end(), '@', '\\');
-
-                    // 4. 与 m_sAppPath（结尾已包含 '\\'）拼接，并规范化路径（自动消除多余的 "..\\"）
-                    fs::path fullPath = fs::path(m_sAppPath + segment).lexically_normal();
-                    resultPaths.push_back(fullPath.string());
-                }
-
-                if (end == std::string::npos) {
-                    break;
-                }
-                start = end + 1;
-            }
-        }
-    }
-
-    return resultPaths;
-}
 
 void AppData::Init()
 {
     GetExeDirectory();
 
-    m_file.m_arrFile = ParseFilePath();
+    m_file.m_sAppPath = m_sAppPath;
     m_file.LoadFiles();
 
     m_res.m_pDevice = m_pD;
-    std::wstring path = L"C:\\Windows\\System32\\shell32.dll";//compstui.dll";
+    std::wstring path = L"C:\\Windows\\System32\\shell32.dll";
     m_res.LoadAllIconsFromDll(m_res.m_pDevice, path.c_str(), 32);
-    int idx = 55;//54;
+    int idx = 55;
     if (m_res.m_vSysIcon.size() > idx)
     {
         m_file.m_texFile = (ImTextureID)m_res.m_vSysIcon[idx].pSRV;
+        m_res.m_vResInUse.push_back(m_res.m_vSysIcon[idx].pSRV);
     }
+
+    idx = 80;
+    if (m_res.m_vSysIcon.size() > idx)
+    {
+        m_file.m_texTitle = (ImTextureID)m_res.m_vSysIcon[idx].pSRV;
+        m_res.m_vResInUse.push_back(m_res.m_vSysIcon[idx].pSRV);
+    }
+
+    idx = 315;
+    if (m_res.m_vSysIcon.size() > idx)
+    {
+        m_file.m_texPrev = (ImTextureID)m_res.m_vSysIcon[idx].pSRV;
+        m_res.m_vResInUse.push_back(m_res.m_vSysIcon[idx].pSRV);
+    }
+
+    m_res.ReleaseUseless();
 }

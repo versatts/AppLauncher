@@ -359,9 +359,26 @@ void RenderOneFrame()
                 ImDrawFlags_RoundCornersTop
             );
 
-            // 2. 左側標題文字 （直接對齊左側內邊距，不再留折疊按鈕空位）
+            // 2. 左側圖示與標題文字
+            float currentX = winPos.x + padX;
+            if (theApp.m_file.m_texTitle) // 判空保護，避免無效紋理導致黑塊
+            {
+                float iconSize = 24;
+                float iconOffsetY = (titleHeight - iconSize) * 0.5f;
+                drawList->AddImage(
+                    theApp.m_file.m_texTitle,
+                    ImVec2(currentX, winPos.y + iconOffsetY),
+                    ImVec2(currentX + iconSize, winPos.y + iconOffsetY + iconSize)
+                );
+                currentX += iconSize + 6.0f; // 圖示與文字之間留出 6px 間距
+            }
+
             float textOffsetY = (titleHeight - ImGui::GetFontSize()) * 0.5f;
-            drawList->AddText(ImVec2(winPos.x + padX, winPos.y + textOffsetY), IMU32("#FaFaFa"), TOU8(gCfg.m_AppName.c_str()).c_str());
+            drawList->AddText(
+                ImVec2(currentX, winPos.y + textOffsetY),
+                IMU32("#FaFaFa"),
+                TOU8(gCfg.m_AppName.c_str()).c_str()
+            );
 
             {
                 // 5. 最右側：自訂圖示按鈕

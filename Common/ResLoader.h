@@ -39,7 +39,10 @@ private:
 
 	std::string GetUtf8FileNameFromWstring(const std::wstring& wpath);
 private:
+public:
+	void ReleaseUseless();
 	std::vector<ID3D11ShaderResourceView*> m_vRes;
+	std::vector<ID3D11ShaderResourceView*> m_vResInUse;
 };
 
 

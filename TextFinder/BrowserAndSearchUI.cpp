@@ -60,6 +60,7 @@ void BrowserAndSearchUI::Render(FileData* pFD, const ImVec2& size)
         // 无边框子窗口（false），填满剩余全部空间
         if (ImGui::BeginChild("##FileListScrollArea", ImVec2(-FLT_MIN, -FLT_MIN), false, listFlags))
         {
+            int iconBtnW = 16;
             for (int i = 0; i < nFile; i++)
             {
                 for (int j = 0; j < nSpace; j++)
@@ -70,11 +71,13 @@ void BrowserAndSearchUI::Render(FileData* pFD, const ImVec2& size)
                 ImGui::PushID(i);
                 ImGui::AlignTextToFramePadding();
 
-                if (ImGui::Button(u8"上一个##InfodicPrev")) {
+                if (ImGui::ImageButton(u8"上一个##InfodicPrev", pFD->m_texPrev, ImVec2(iconBtnW, iconBtnW)))
+                {
                     pFD->m_vInfodicSearch[i].PrevMatch();
                 }
                 ImGui::SameLine();
-                if (ImGui::Button(u8"下一个##InfodicNext")) {
+                if (ImGui::ImageButton(u8"下一个##InfodicNext", pFD->m_texPrev, ImVec2(iconBtnW, iconBtnW), ImVec2(0.0f, 1.0f), ImVec2(1.0f, 0.0f)))
+                {
                     pFD->m_vInfodicSearch[i].NextMatch();
                 }
 

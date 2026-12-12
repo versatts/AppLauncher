@@ -9,7 +9,6 @@ public:
 	std::string m_sAppPath;
     std::string GetExeDirectory();
 
-	std::vector<std::string> ParseFilePath();
 
 	FileData m_file;
 
