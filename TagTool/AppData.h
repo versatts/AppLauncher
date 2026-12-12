@@ -9,6 +9,8 @@ public:
 	std::string m_sAppPath;
     std::string GetExeDirectory();
 
+	std::vector<std::string> ParseFilePath();
+
 	TagData m_tag;
 
 	ResLoader m_res;

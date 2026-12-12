@@ -39,67 +39,47 @@ void TagBrowserAndSearchUI::Render(TagData* pTD, const ImVec2& size)
 
         float availableHeight = ImGui::GetContentRegionAvail().y;
         float headersHeight = ImGui::GetFrameHeightWithSpacing() * 2.0f + ImGui::GetStyle().ItemSpacing.y * 2.0f;
-        float halfHeight = (availableHeight - headersHeight) * 0.5f;
-        if (halfHeight < 50.0f) halfHeight = 50.0f;
+        int nFile = pTD->m_arrFile.size();
+        float oneHeight = (availableHeight - headersHeight) / nFile;
+        if (oneHeight < 50.0f) oneHeight = 50.0f;
 
         float iconw = 24;
-        // ================= 上半屏：infodic.h =================
-        ImGui::AlignTextToFramePadding();
-        ImGui::Image(pTD->m_texFile, ImVec2(iconw, iconw));
-        ImGui::SameLine();
-        ImGui::Text(u8"infodic.h (共 %zu 行)", pTD->m_infodicLines.size());
-        ImGui::SameLine();
-        if (ImGui::Button(u8"上一个##InfodicPrev")) {
-            pTD->m_infodicSearch.PrevMatch();
-        }
-        ImGui::SameLine();
-        if (ImGui::Button(u8"下一个##InfodicNext")) {
-            pTD->m_infodicSearch.NextMatch();
-        }
-        if (!pTD->m_infodicSearch.matchedLines.empty()) {
+        for (int i = 0; i < nFile; i++)
+        {
+            ImGui::PushID(i);
+            ImGui::AlignTextToFramePadding();
+            ImGui::Image(pTD->m_texFile, ImVec2(iconw, iconw));
             ImGui::SameLine();
-            ImGui::TextColored(ImVec4(0.4f, 0.9f, 0.4f, 1.0f), u8"(%d/%zu)",
-                pTD->m_infodicSearch.currentMatchIdx + 1, pTD->m_infodicSearch.matchedLines.size());
-        }
-
-        RenderTextWithLineNumbers(
-            "##InfodicLines",
-            pTD,
-            pTD->m_infodicLines,
-            ImVec2(-FLT_MIN, halfHeight),
-            pTD->m_infodicSearch
-        );
-
-        ImGui::Separator();
-
-        // ================= 下半屏：language.ini =================
-        ImGui::AlignTextToFramePadding();
-        ImGui::Image(pTD->m_texFile, ImVec2(iconw, iconw));
-        ImGui::SameLine();
-        ImGui::Text(u8"language.ini (共 %zu 行)", pTD->m_languageLines.size());
-        ImGui::SameLine();
-        if (ImGui::Button(u8"上一个##LangPrev")) {
-            pTD->m_languageSearch.PrevMatch();
-        }
-        ImGui::SameLine();
-        if (ImGui::Button(u8"下一个##LangNext")) {
-            pTD->m_languageSearch.NextMatch();
-        }
-        if (!pTD->m_languageSearch.matchedLines.empty()) {
+            ImGui::Text(u8"%s (共 %zu 行)", pTD->m_arrFile[i].c_str(), pTD->m_allFileLines[i].size());
             ImGui::SameLine();
-            ImGui::TextColored(ImVec4(0.4f, 0.9f, 0.4f, 1.0f), u8"(%d/%zu)",
-                pTD->m_languageSearch.currentMatchIdx + 1, pTD->m_languageSearch.matchedLines.size());
-        }
+            if (ImGui::Button(u8"上一个##InfodicPrev")) {
+                pTD->m_vInfodicSearch[i].PrevMatch();
+            }
+            ImGui::SameLine();
+            if (ImGui::Button(u8"下一个##InfodicNext")) {
+                pTD->m_vInfodicSearch[i].NextMatch();
+            }
+            if (!pTD->m_vInfodicSearch[i].matchedLines.empty()) {
+                ImGui::SameLine();
+                ImGui::TextColored(ImVec4(0.4f, 0.9f, 0.4f, 1.0f), u8"(%d/%zu)",
+                    pTD->m_vInfodicSearch[i].currentMatchIdx + 1, pTD->m_vInfodicSearch[i].matchedLines.size());
+            }
 
-        float bottomListHeight = ImGui::GetContentRegionAvail().y;
-        if (bottomListHeight < 50.0f) bottomListHeight = 50.0f;
-        RenderTextWithLineNumbers(
-            "##LanguageLines",
-            pTD,
-            pTD->m_languageLines,
-            ImVec2(-FLT_MIN, bottomListHeight),
-            pTD->m_languageSearch
-        );
+            RenderTextWithLineNumbers(
+                "##InfodicLines",
+                pTD,
+                pTD->m_allFileLines[i],
+                ImVec2(-FLT_MIN, oneHeight),
+                pTD->m_vInfodicSearch[i]
+            );
+
+            ImGui::PopID();
+            if (i < nFile - 1)
+            {
+                ImGui::Separator();
+            }
+        }
+     
     }
     ImGui::EndChild();
 }

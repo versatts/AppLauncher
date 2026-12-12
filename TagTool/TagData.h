@@ -57,11 +57,8 @@ public:
 	// 從當前 exe 目錄加載兩個文件
 	void LoadFiles();
 
-    std::string m_arrFile[2];
-    std::string m_infodicContent;
-    std::string m_languageContent;
-    std::vector<std::string> m_infodicLines;
-    std::vector<std::string> m_languageLines;
+    std::vector<std::string> m_arrFile;
+    std::vector<std::vector<std::string>> m_allFileLines;
 
     // 輔助函數：讀取純文本文件內容
     std::string ReadTextFile(const std::string& filePath);
@@ -70,8 +67,7 @@ public:
     /************* search *************/
     // 搜索状态数据
     char m_searchBuffer[256] = "";
-    FileSearchState m_infodicSearch;
-    FileSearchState m_languageSearch;
+    std::vector<FileSearchState> m_vInfodicSearch;
     // 执行搜索并更新目标行号
     void SearchAndLocate();
     // 选中某一行并刷新分词缓存

@@ -60,11 +60,12 @@ std::vector<std::string> TagData::SplitLines(const std::string& content) {
 
 void TagData::LoadFiles()
 {
-    m_infodicContent = ReadTextFile(m_arrFile[0]);
-    m_languageContent = ReadTextFile(m_arrFile[1]);
+    m_vInfodicSearch.resize(m_arrFile.size());
+    for (auto a : m_arrFile)
+    {
+        m_allFileLines.push_back(SplitLines(ReadTextFile(a)));
+    }
 
-    m_infodicLines = SplitLines(m_infodicContent);
-    m_languageLines = SplitLines(m_languageContent);
 }
 
 
@@ -99,8 +100,13 @@ static void SearchInLines(const std::vector<std::string>& lines, const std::stri
 
 void TagData::SearchAndLocate() {
     std::string query(m_searchBuffer);
-    SearchInLines(m_infodicLines, query, m_infodicSearch);
-    SearchInLines(m_languageLines, query, m_languageSearch);
+
+    int i = 0;
+    for (auto a : m_allFileLines)
+    {
+        SearchInLines(a, query, m_vInfodicSearch[i]);
+        i++;
+    }
 }
 
 
