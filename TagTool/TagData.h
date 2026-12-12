@@ -45,9 +45,14 @@ struct FileSearchState {
     }
 };
 
+#ifndef ImTextureID
+typedef unsigned long long ImTextureID;
+#endif
 class TagData
 {
 public:
+	ImTextureID m_texFile = 0;
+
     /************ load *************/
 	// 從當前 exe 目錄加載兩個文件
 	void LoadFiles();

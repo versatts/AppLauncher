@@ -45,6 +45,12 @@
     <ClInclude Include="..\Common\Application.h">
       <Filter>Common</Filter>
     </ClInclude>
+    <ClInclude Include="..\Common\ResLoader.h">
+      <Filter>Common</Filter>
+    </ClInclude>
+    <ClInclude Include="AppData.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Template.cpp">
@@ -61,6 +67,12 @@
     </ClCompile>
     <ClCompile Include="..\Common\Application.cpp">
       <Filter>Common</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Common\ResLoader.cpp">
+      <Filter>Common</Filter>
+    </ClCompile>
+    <ClCompile Include="AppData.cpp">
+      <Filter>源文件</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>

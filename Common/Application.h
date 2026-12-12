@@ -22,5 +22,6 @@ public:
 
 
 	std::vector<ImFont*> m_vFont;
+
 };
 

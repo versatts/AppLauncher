@@ -54,6 +54,9 @@
     <ClInclude Include="TagData.h">
       <Filter>头文件</Filter>
     </ClInclude>
+    <ClInclude Include="..\Common\ResLoader.h">
+      <Filter>Common</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="TagTool.cpp">
@@ -79,6 +82,9 @@
     </ClCompile>
     <ClCompile Include="TagData.cpp">
       <Filter>源文件</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Common\ResLoader.cpp">
+      <Filter>Common</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>

@@ -26,9 +26,9 @@ static int g_FinalWinX = 0, g_FinalWinY = 0, g_FinalWinW = 0, g_FinalWinH = 0;
 static bool g_HasFinalGeometry = false;
 static bool g_bStart = false;
 #include "AppConfig.h"
-#include "Application.h"
+#include "AppData.h"
 AppConfig gCfg(L"TemplateApp");
-Application theApp;
+AppData theApp;
 // Data
 static bool                     g_SwapChainOccluded = false;
 static UINT                     g_ResizeWidth = 0, g_ResizeHeight = 0;
@@ -131,7 +131,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
         ::UnregisterClassW(wc.lpszClassName, wc.hInstance);
         return 1;
     }
-
+    theApp.Init();
 
     ::ShowWindow(hwnd, SW_SHOW);
     ::UpdateWindow(hwnd);
@@ -395,6 +395,10 @@ void RenderOneFrame()
                 ImGui::SetCursorScreenPos(ImVec2(winPos.x + padX, winPos.y + titleHeight + ImGui::GetStyle().ItemSpacing.y));
 
             }
+
+            ImGui::Image(theApp.m_texFile, ImVec2(32, 32));
+            ImGui::Image(theApp.m_texFile, ImVec2(24, 24));
+            ImGui::Image(theApp.m_texFile, ImVec2(16, 16));
 
             ImGui::Dummy(ImVec2(100, 100));
 

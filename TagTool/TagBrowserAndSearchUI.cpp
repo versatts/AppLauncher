@@ -42,8 +42,11 @@ void TagBrowserAndSearchUI::Render(TagData* pTD, const ImVec2& size)
         float halfHeight = (availableHeight - headersHeight) * 0.5f;
         if (halfHeight < 50.0f) halfHeight = 50.0f;
 
+        float iconw = 24;
         // ================= 上半屏：infodic.h =================
         ImGui::AlignTextToFramePadding();
+        ImGui::Image(pTD->m_texFile, ImVec2(iconw, iconw));
+        ImGui::SameLine();
         ImGui::Text(u8"infodic.h (共 %zu 行)", pTD->m_infodicLines.size());
         ImGui::SameLine();
         if (ImGui::Button(u8"上一个##InfodicPrev")) {
@@ -71,6 +74,8 @@ void TagBrowserAndSearchUI::Render(TagData* pTD, const ImVec2& size)
 
         // ================= 下半屏：language.ini =================
         ImGui::AlignTextToFramePadding();
+        ImGui::Image(pTD->m_texFile, ImVec2(iconw, iconw));
+        ImGui::SameLine();
         ImGui::Text(u8"language.ini (共 %zu 行)", pTD->m_languageLines.size());
         ImGui::SameLine();
         if (ImGui::Button(u8"上一个##LangPrev")) {

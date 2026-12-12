@@ -81,8 +81,6 @@ void SaveAppDataOnExit()
 
 int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nCmdShow)
 {
-    theApp.Init();
-
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
 
     IMGUI_CHECKVERSION();
@@ -135,6 +133,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
         return 1;
     }
 
+    theApp.Init();
 
     ::ShowWindow(hwnd, SW_SHOW);
     ::UpdateWindow(hwnd);

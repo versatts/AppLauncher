@@ -7,7 +7,8 @@
 #include <shlobj.h>
 #include <wrl/client.h>
 #include <commoncontrols.h>
-#include "link.h"
+#include <filesystem>
+//#include "link.h"
 ResLoader::~ResLoader()
 {
     for (auto a : m_vRes)
@@ -1425,3 +1426,45 @@ bool ResLoader::ToPng(ID3D11ShaderResourceView* pSRV, const std::wstring& sFullP
     return success;
 }
 
+/**
+ * @brief 將 wstring 的完整路徑轉為 UTF-8 編碼的 string 檔名（不含副檔名/後綴）
+ * @param wpath 寬字元的檔案路徑 (例如: L"C:\\資料夾\\測試檔案.tar.gz")
+ * @return std::string UTF-8 編碼的主檔名 (例如: "測試檔案.tar")
+ */
+std::string ResLoader::GetUtf8FileNameFromWstring(const std::wstring& wpath) {
+    // 1. 使用 std::filesystem::path::stem() 獲取不含最後一個後綴的寬字串
+    std::wstring wstem = std::filesystem::path(wpath).stem().wstring();
+
+    if (wstem.empty()) {
+        return "";
+    }
+
+    // 2. 計算轉換為 UTF-8 所需的緩衝區大小
+    int size_needed = WideCharToMultiByte(
+        CP_UTF8,
+        0,
+        wstem.c_str(),
+        static_cast<int>(wstem.length()),
+        nullptr,
+        0,
+        nullptr, nullptr
+    );
+
+    if (size_needed <= 0) {
+        return "";
+    }
+
+    // 3. 配置空間並執行實際轉換
+    std::string utf8_stem(size_needed, 0);
+    WideCharToMultiByte(
+        CP_UTF8,
+        0,
+        wstem.c_str(),
+        static_cast<int>(wstem.length()),
+        &utf8_stem[0],  // 傳入緩衝區首地址
+        size_needed,
+        nullptr, nullptr
+    );
+
+    return utf8_stem;
+}

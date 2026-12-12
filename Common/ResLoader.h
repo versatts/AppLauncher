@@ -36,6 +36,8 @@ private:
 	ID3D11ShaderResourceView* IconToD3D11SRV_Simple(ID3D11Device* pDevice, HICON hIcon, int& outW, int& outH, int targetSize = 0);
 	ID3D11ShaderResourceView* CreateSRVFromPngBlob(ID3D11Device* pDevice, const std::vector<BYTE>& pngBlob, UINT& outW, UINT& outH);
 	bool LoadLargestIconResourceFromExe(const wchar_t* exePath, std::vector<BYTE>& pBlob, UINT& width, UINT& height);
+
+	std::string GetUtf8FileNameFromWstring(const std::wstring& wpath);
 private:
 	std::vector<ID3D11ShaderResourceView*> m_vRes;
 };
