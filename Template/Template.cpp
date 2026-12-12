@@ -384,8 +384,11 @@ void RenderOneFrame()
                     ImVec2 c(rightBtnPos.x + titleHeight * 0.5f, rightBtnPos.y + titleHeight * 0.5f);
                     float r = titleHeight * 0.22f;
                     ImU32 iconCol = rightHovered ? IM_COL32(255, 255, 255, 255) : IM_COL32(210, 210, 210, 230);
-                    drawList->AddLine(ImVec2(c.x - r, c.y - r * 0.4f), ImVec2(c.x, c.y + r * 0.5f), iconCol, 1.8f);
-                    drawList->AddLine(ImVec2(c.x, c.y + r * 0.5f), ImVec2(c.x + r, c.y - r * 0.4f), iconCol, 1.8f);
+
+                    drawList->AddLine(ImVec2(c.x - r, c.y - r), ImVec2(c.x + r, c.y + r), iconCol, 1.8f);
+                    drawList->AddLine(ImVec2(c.x + r, c.y - r), ImVec2(c.x - r, c.y + r), iconCol, 1.8f);
+//                    drawList->AddLine(ImVec2(c.x - r, c.y - r * 0.4f), ImVec2(c.x, c.y + r * 0.5f), iconCol, 1.8f);
+ //                   drawList->AddLine(ImVec2(c.x, c.y + r * 0.5f), ImVec2(c.x + r, c.y - r * 0.4f), iconCol, 1.8f);
                 }
 
                 // 6. 將游標移到標題列正下方，直接渲染分頁與資料夾內容
