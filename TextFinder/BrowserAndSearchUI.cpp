@@ -117,16 +117,122 @@ void BrowserAndSearchUI::Render(FileData* pFD, const ImVec2& size)
     ImGui::EndChild();
 }
 
-void BrowserAndSearchUI::RenderTextWithLineNumbers( const char* id, FileData* pFD, const std::vector<std::string>& lines, ImVec2 size, FileSearchState& searchState)
+void BrowserAndSearchUI::RenderTextWithLineNumbers(
+    const char* id,
+    FileData* pFD,
+    const std::vector<std::string>& lines,
+    ImVec2 size,
+    FileSearchState& searchState)
 {
-    if (ImGui::BeginChild(id, size, true, ImGuiWindowFlags_HorizontalScrollbar)) {
-        if (lines.empty()) {
-            ImGui::TextDisabled(u8"(空文件)");
-            ImGui::EndChild();
-            return;
+    // 计算行号栏宽度（左右两侧共用同一套基准宽度）
+    int maxDigits = 1;
+    size_t tempCount = lines.size();
+    while (tempCount >= 10) {
+        tempCount /= 10;
+        maxDigits++;
+    }
+    if (maxDigits < 3) maxDigits = 3;
+    float gutterWidth = ImGui::CalcTextSize("0").x * (maxDigits + 1.5f);
+    int currentTargetLine = searchState.GetCurrentTargetLine();
+
+    // 抽离出的通用单行渲染 Lambda（供左侧全量列表与右侧匹配列表共用）
+    auto renderSingleRow = [&](int actualRow, bool isRightPanel) {
+        bool isCurrentTarget = (actualRow == currentTargetLine);
+        bool isAnyMatch = isCurrentTarget || (!isRightPanel && std::binary_search(
+            searchState.matchedLines.begin(),
+            searchState.matchedLines.end(),
+            actualRow
+        ));
+
+        // 1. 绘制原文件真实行号
+        char lineNumBuf[32];
+        snprintf(lineNumBuf, sizeof(lineNumBuf), "%*d ", maxDigits, actualRow + 1);
+        ImGui::TextColored(ImVec4(0.55f, 0.55f, 0.55f, 1.0f), "%s", lineNumBuf);
+
+        // 2. 绘制正文与交互
+        ImGui::SameLine(gutterWidth);
+        ImGui::PushID(actualRow);
+
+        bool isSelected = (actualRow == searchState.selectedLine);
+        if (isCurrentTarget) {
+            ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(255, 240, 120, 255));
         }
 
-        // 支持在聚焦状态下按 Ctrl + C 复制当前选中整行
+        // 1. 点击右侧结果时，只触发左侧滚动（右侧自己不动，避免列表突然跳走）
+        if (ImGui::Selectable(lines[actualRow].c_str(), isSelected, ImGuiSelectableFlags_SpanAllColumns)) {
+            pFD->SelectLine(lines, searchState, actualRow);
+
+            if (isRightPanel) {
+                auto it = std::lower_bound(searchState.matchedLines.begin(), searchState.matchedLines.end(), actualRow);
+                if (it != searchState.matchedLines.end() && *it == actualRow) {
+                    searchState.currentMatchIdx = static_cast<int>(std::distance(searchState.matchedLines.begin(), it));
+                    searchState.needScrollLeft = true; // 通知左侧在下一帧跳转到该行
+                }
+            }
+        }
+
+        if (isCurrentTarget) {
+            ImGui::PopStyleColor();
+        }
+
+        // 3. 绘制高亮背景
+        if (isCurrentTarget || isAnyMatch) {
+            ImVec2 itemMin = ImGui::GetItemRectMin();
+            ImVec2 itemMax = ImGui::GetItemRectMax();
+            float halfSpacingY = ImGui::GetStyle().ItemSpacing.y * 0.5f;
+            itemMin.y -= halfSpacingY;
+            itemMax.y += halfSpacingY;
+
+            ImU32 bgCol = isCurrentTarget ? IM_COL32(230, 140, 20, 95) : IM_COL32(255, 235, 80, 40);
+            ImGui::GetWindowDrawList()->AddRectFilled(itemMin, itemMax, bgCol);
+        }
+
+        // 4. 右键菜单：自动分词并点击复制词条
+        if (ImGui::BeginPopupContextItem()) {
+            if (searchState.selectedLine != actualRow || searchState.currentTokens.empty()) {
+                pFD->SelectLine(lines, searchState, actualRow);
+            }
+
+            ImGui::TextDisabled(u8"点击复制词条 (第 %d 行):", actualRow + 1);
+            ImGui::Separator();
+
+            if (searchState.currentTokens.empty()) {
+                ImGui::TextDisabled(u8"(无有效词条)");
+            }
+            else {
+                for (size_t i = 0; i < searchState.currentTokens.size(); ++i) {
+                    ImGui::PushID(static_cast<int>(i));
+                    if (ImGui::MenuItem(searchState.currentTokens[i].c_str())) {
+                        ImGui::SetClipboardText(searchState.currentTokens[i].c_str());
+                    }
+                    ImGui::PopID();
+                }
+            }
+
+            ImGui::Separator();
+            if (ImGui::MenuItem(u8"复制整行内容")) {
+                ImGui::SetClipboardText(lines[actualRow].c_str());
+            }
+
+            ImGui::EndPopup();
+        }
+
+        ImGui::PopID();
+        };
+
+    // 计算左右分屏宽度（各占一半，扣除中间间距）
+    float availWidth = ImGui::GetContentRegionAvail().x;
+    if (size.x > 0.0f) availWidth = size.x;
+    float spacingX = ImGui::GetStyle().ItemSpacing.x;
+    float halfWidth = (availWidth - spacingX) * 0.5f;
+    if (halfWidth < 50.0f) halfWidth = 50.0f;
+
+    // 外层无边框容器，统一包裹左右两个分屏并处理 Ctrl+C
+    char containerId[64];
+    snprintf(containerId, sizeof(containerId), "%s_Container", id);
+    if (ImGui::BeginChild(containerId, size, false, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse)) {
+
+        // 任一侧聚焦时支持 Ctrl + C 复制当前选中整行
         if (ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows) &&
             ImGui::GetIO().KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_C)) {
             if (searchState.selectedLine >= 0 && searchState.selectedLine < static_cast<int>(lines.size())) {
@@ -134,111 +240,72 @@ void BrowserAndSearchUI::RenderTextWithLineNumbers( const char* id, FileData* pF
             }
         }
 
-        // 计算行号栏宽度
-        int maxDigits = 1;
-        size_t tempCount = lines.size();
-        while (tempCount >= 10) {
-            tempCount /= 10;
-            maxDigits++;
-        }
-        if (maxDigits < 3) maxDigits = 3;
-        float gutterWidth = ImGui::CalcTextSize("0").x * (maxDigits + 1.5f);
+        // ================= 左侧窗口：完整文件内容 =================
+        if (ImGui::BeginChild(id, ImVec2(halfWidth, -FLT_MIN), true, ImGuiWindowFlags_HorizontalScrollbar)) {
+            if (lines.empty()) {
+                ImGui::TextDisabled(u8"(空文件)");
+            }
+            else {
+                ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(0, 2));
+                float lineHeight = ImGui::GetTextLineHeightWithSpacing();
 
-        ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(0, 2));
-        float lineHeight = ImGui::GetTextLineHeightWithSpacing();
-        int currentTargetLine = searchState.GetCurrentTargetLine();
-
-        // 触发一次性滚动定位
-        if (searchState.needScroll && currentTargetLine >= 0 && currentTargetLine < static_cast<int>(lines.size())) {
-            float targetY = currentTargetLine * lineHeight - ImGui::GetWindowHeight() * 0.4f;
-            if (targetY < 0.0f) targetY = 0.0f;
-            ImGui::SetScrollY(targetY);
-            searchState.needScroll = false;
-        }
-
-        ImDrawList* drawList = ImGui::GetWindowDrawList();
-
-        ImGuiListClipper clipper;
-        clipper.Begin(static_cast<int>(lines.size()), lineHeight);
-        while (clipper.Step()) {
-            for (int row = clipper.DisplayStart; row < clipper.DisplayEnd; row++) {
-                bool isCurrentTarget = (row == currentTargetLine);
-                bool isAnyMatch = isCurrentTarget || std::binary_search(
-                    searchState.matchedLines.begin(),
-                    searchState.matchedLines.end(),
-                    row
-                );
-
-                // 1. 绘制灰色行号
-                char lineNumBuf[32];
-                snprintf(lineNumBuf, sizeof(lineNumBuf), "%*d ", maxDigits, row + 1);
-                ImGui::TextColored(ImVec4(0.55f, 0.55f, 0.55f, 1.0f), "%s", lineNumBuf);
-
-                // 2. 绘制正文与交互
-                ImGui::SameLine(gutterWidth);
-                ImGui::PushID(row);
-
-                bool isSelected = (row == searchState.selectedLine);
-                if (isCurrentTarget) {
-                    ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(255, 240, 120, 255));
+                // ================= 左侧窗口内部 =================
+                if (searchState.needScrollLeft && currentTargetLine >= 0 && currentTargetLine < static_cast<int>(lines.size())) {
+                    float targetY = currentTargetLine * lineHeight - ImGui::GetWindowHeight() * 0.4f;
+                    if (targetY < 0.0f) targetY = 0.0f;
+                    ImGui::SetScrollY(targetY);
+                    searchState.needScrollLeft = false; // 左侧自己消费完再重置
                 }
 
-                if (ImGui::Selectable(lines[row].c_str(), isSelected, ImGuiSelectableFlags_SpanAllColumns)) {
-                    pFD->SelectLine(lines, searchState, row);
-                }
-
-                if (isCurrentTarget) {
-                    ImGui::PopStyleColor();
-                }
-
-                // 3. 直接获取 Selectable 刚刚生成的精确矩形坐标绘制高亮背景，与鼠标选中框分毫不差
-                if (isCurrentTarget || isAnyMatch) {
-                    ImVec2 itemMin = ImGui::GetItemRectMin();
-                    ImVec2 itemMax = ImGui::GetItemRectMax();
-                    // 补齐 Selectable 内部上下扩充的半个 ItemSpacing，使其与原生选中框一模一样
-                    float halfSpacingY = ImGui::GetStyle().ItemSpacing.y * 0.5f;
-                    itemMin.y -= halfSpacingY;
-                    itemMax.y += halfSpacingY;
-
-                    ImU32 bgCol = isCurrentTarget ? IM_COL32(230, 140, 20, 95) : IM_COL32(255, 235, 80, 40);
-                    drawList->AddRectFilled(itemMin, itemMax, bgCol);
-                }
-
-                // 右键菜单：自动分词并点击复制词条
-                if (ImGui::BeginPopupContextItem()) {
-                    if (searchState.selectedLine != row || searchState.currentTokens.empty()) {
-                        pFD->SelectLine(lines, searchState, row);
+                ImGuiListClipper clipper;
+                clipper.Begin(static_cast<int>(lines.size()), lineHeight);
+                while (clipper.Step()) {
+                    for (int row = clipper.DisplayStart; row < clipper.DisplayEnd; row++) {
+                        renderSingleRow(row, false);
                     }
-
-                    ImGui::TextDisabled(u8"点击复制词条 (第 %d 行):", row + 1);
-                    ImGui::Separator();
-
-                    if (searchState.currentTokens.empty()) {
-                        ImGui::TextDisabled(u8"(无有效词条)");
-                    }
-                    else {
-                        for (size_t i = 0; i < searchState.currentTokens.size(); ++i) {
-                            ImGui::PushID(static_cast<int>(i));
-                            if (ImGui::MenuItem(searchState.currentTokens[i].c_str())) {
-                                ImGui::SetClipboardText(searchState.currentTokens[i].c_str());
-                            }
-                            ImGui::PopID();
-                        }
-                    }
-
-                    ImGui::Separator();
-                    if (ImGui::MenuItem(u8"复制整行内容")) {
-                        ImGui::SetClipboardText(lines[row].c_str());
-                    }
-
-                    ImGui::EndPopup();
                 }
-
-                ImGui::PopID();
+                ImGui::PopStyleVar();
             }
         }
+        ImGui::EndChild();
 
-        ImGui::PopStyleVar();
+        ImGui::SameLine();
+
+        // ================= 右侧窗口：当前文件匹配的所有行 =================
+        char rightId[64];
+        snprintf(rightId, sizeof(rightId), "%s_Matches", id);
+        if (ImGui::BeginChild(rightId, ImVec2(-FLT_MIN, -FLT_MIN), true, ImGuiWindowFlags_HorizontalScrollbar)) {
+            if (searchState.matchedLines.empty()) {
+                ImGui::TextDisabled(u8"(无匹配结果)");
+            }
+            else {
+                ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(0, 2));
+                float lineHeight = ImGui::GetTextLineHeightWithSpacing();
+
+                // ================= 右侧窗口内部 =================
+                if (searchState.needScrollRight && searchState.currentMatchIdx >= 0 &&
+                    searchState.currentMatchIdx < static_cast<int>(searchState.matchedLines.size())) {
+                    float targetY = searchState.currentMatchIdx * lineHeight - ImGui::GetWindowHeight() * 0.4f;
+                    if (targetY < 0.0f) targetY = 0.0f;
+                    ImGui::SetScrollY(targetY);
+                    searchState.needScrollRight = false; // 右侧自己消费完再重置
+                }
+
+                ImGuiListClipper clipper;
+                clipper.Begin(static_cast<int>(searchState.matchedLines.size()), lineHeight);
+                while (clipper.Step()) {
+                    for (int idx = clipper.DisplayStart; idx < clipper.DisplayEnd; idx++) {
+                        int actualRow = searchState.matchedLines[idx];
+                        renderSingleRow(actualRow, true);
+                    }
+                }
+                ImGui::PopStyleVar();
+            }
+        }
+        ImGui::EndChild();
+
+        // 左右两侧的滚动均已消费完毕，重置标记
+        searchState.needScroll = false;
     }
     ImGui::EndChild();
 }

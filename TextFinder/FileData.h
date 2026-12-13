@@ -18,13 +18,17 @@ struct FileSearchState {
         return -1;
     }
 
+    bool needScrollLeft = false;  // 控制左侧完整列表滚动
+    bool needScrollRight = false; // 控制右侧匹配列表滚动
+
     void PrevMatch() {
         if (matchedLines.empty()) return;
         int count = static_cast<int>(matchedLines.size());
         currentMatchIdx = (currentMatchIdx - 1 + count) % count;
         selectedLine = GetCurrentTargetLine();
-        currentTokens.clear(); // 清空旧词条缓存，确保右键时重新分词
-        needScroll = true;
+        currentTokens.clear();
+        needScrollLeft = true;
+        needScrollRight = true;
     }
 
     void NextMatch() {
@@ -32,15 +36,17 @@ struct FileSearchState {
         int count = static_cast<int>(matchedLines.size());
         currentMatchIdx = (currentMatchIdx + 1) % count;
         selectedLine = GetCurrentTargetLine();
-        currentTokens.clear(); // 清空旧词条缓存，确保右键时重新分词
-        needScroll = true;
+        currentTokens.clear();
+        needScrollLeft = true;
+        needScrollRight = true;
     }
 
     void Clear() {
         matchedLines.clear();
         currentMatchIdx = -1;
         selectedLine = -1;
-        needScroll = false;
+        needScrollLeft = false;
+        needScrollRight = false;
         currentTokens.clear();
     }
 };
