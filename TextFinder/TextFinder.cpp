@@ -98,7 +98,8 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
 
 
     gCfg.Load(100, 100, (int)(DEFAULT_IMGUI_W * main_scale), (int)(DEFAULT_IMGUI_H * main_scale));
-
+    gCfg.m_nWinW = max(400, gCfg.m_nWinW);
+    gCfg.m_nWinH = max(300, gCfg.m_nWinH);
     HWND hwnd = ::CreateWindowExW(
         0,//WS_EX_TOOLWINDOW,/* | WS_EX_NOACTIVATE*///这个NOACTIVATE有什么用？
         wc.lpszClassName,

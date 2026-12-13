@@ -163,7 +163,7 @@ void Application::InitImGuiContext(float fScale)
     ImVec4 ac = IMVEC4(winColorStr);
     ImVec4 arrMC[] = {
         //0-4
-        MagicColor(ac, -0.7), MagicColor(ac, -0.6), MagicColor(ac, -0.5), MagicColor(ac, -0.3), MagicColor(ac, -0.1),
+        MagicColor(ac, -0.65), MagicColor(ac, -0.6), MagicColor(ac, -0.5), MagicColor(ac, -0.46), MagicColor(ac, -0.1),
         ac,
         //6-10
         MagicColor(ac, 0.1), MagicColor(ac, 0.2), MagicColor(ac, 0.3), MagicColor(ac, 0.4), MagicColor(ac, 0.5)
@@ -202,10 +202,10 @@ void Application::InitImGuiContext(float fScale)
     colors[ImGuiCol_ButtonHovered] = arrMC[5];
 
     // 🚀 滾動條顏色：5px 細滾動條需要高對比，正常狀態的滑塊(grab)也要清晰可見
-    colors[ImGuiCol_ScrollbarBg] = arrMC[0];
-    colors[ImGuiCol_ScrollbarGrab] = arrMC[2];
-    colors[ImGuiCol_ScrollbarGrabHovered] = arrMC[2];
-    colors[ImGuiCol_ScrollbarGrabActive] = arrMC[2];
+    colors[ImGuiCol_ScrollbarBg] = arrMC[3];
+    colors[ImGuiCol_ScrollbarGrab] = arrMC[4];
+    colors[ImGuiCol_ScrollbarGrabHovered] = arrMC[6];
+    colors[ImGuiCol_ScrollbarGrabActive] = arrMC[5];
 
     // 3. 自動計算「文字反差色」
     // 解析出 RGB 的 0.0f - 1.0f 數值

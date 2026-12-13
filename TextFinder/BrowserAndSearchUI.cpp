@@ -1,6 +1,32 @@
 ﻿#include "BrowserAndSearchUI.h"
 #include "FileData.h"
 #include "CustomUI.h"
+
+// 紧凑型复选框：勾选框边长严格等于字体高度，并自动在当前行内垂直居中
+bool CompactCheckbox(const char* label, bool* v)
+{
+    ImGuiStyle& style = ImGui::GetStyle();
+    float oldPaddingY = style.FramePadding.y;
+    float fontSize = ImGui::GetFontSize();
+
+    // 1. 计算当前行的参考高度（若前面有按钮/输入框则取其行高，否则取标准帧高）
+    float prevLineHeight = ImGui::GetItemRectSize().y;
+    float targetLineHeight = (prevLineHeight > fontSize) ? prevLineHeight : (fontSize + oldPaddingY * 2.0f);
+
+    // 2. 计算垂直居中偏移量，向下微调光标位置
+    float offsetY = (targetLineHeight - fontSize) * 0.5f;
+    if (offsetY > 0.0f) {
+        ImGui::SetCursorPosY(ImGui::GetCursorPosY() + offsetY);
+    }
+
+    // 3. 临时将垂直内边距设为 0，使勾选框高度严格等于文字高度
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(style.FramePadding.x, 0.0f));
+    bool pressed = ImGui::Checkbox(label, v);
+    ImGui::PopStyleVar();
+
+    return pressed;
+}
+
 void BrowserAndSearchUI::Render(FileData* pFD, const ImVec2& size)
 {
     const char* childWindowId = "##BrowserAndSearchUI";
@@ -8,12 +34,12 @@ void BrowserAndSearchUI::Render(FileData* pFD, const ImVec2& size)
     if (ImGui::BeginChild(childWindowId, size, true, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse))
     {
         // ================= 1. 顶部固定区：全局工具与搜索栏 =================
-        if (ImGui::Button(u8"重新载入##ReloadFiles")) {
+        if (ImGui::Button(u8"重新加载##ReloadFiles")) {
             pFD->LoadFiles();
         }
-
+        float prevBtnWidth = ImGui::GetItemRectSize().x;
         ImGui::SameLine();
-        if (ImGui::Button(u8"粘贴##PasteSearch")) {
+        if (ImGui::Button(u8"粘贴##PasteSearch", ImVec2(prevBtnWidth, 0))) {
             const char* clipText = ImGui::GetClipboardText();
             if (clipText && clipText[0] != '\0') {
                 strncpy_s(pFD->m_searchBuffer, sizeof(pFD->m_searchBuffer), clipText, _TRUNCATE);
@@ -26,8 +52,20 @@ void BrowserAndSearchUI::Render(FileData* pFD, const ImVec2& size)
         }
 
         ImGui::SameLine();
+        if (ImGui::Button(u8"清空##ClearSearch", ImVec2(prevBtnWidth, 0.0f))) {
+            pFD->m_searchBuffer[0] = '\0';
+            pFD->SearchAndLocate(); // 触发空字符串搜索，自动清空所有匹配状态与高亮
+        }
+
+        // 新增：搜索框左侧的“严格大小写”复选框
+        ImGui::SameLine();
+        if (CompactCheckbox(u8"区分大小写##MatchCase", &pFD->m_bMatchCase)) {
+            pFD->SearchAndLocate(); // 勾选状态切换时立即重新过滤定位
+        }
+
+        //ImGui::SameLine();
         ImGui::SetNextItemWidth(-FLT_MIN);
-        if (ImGui::InputTextWithHint("##GlobalSearch", u8"输入关键字查找并定位...", pFD->m_searchBuffer, sizeof(pFD->m_searchBuffer))) {
+        if (ImGui::InputTextWithHint("##GlobalSearch", u8"输入关键字查找...", pFD->m_searchBuffer, sizeof(pFD->m_searchBuffer))) {
             pFD->SearchAndLocate();
         }
         ImGui::Separator();

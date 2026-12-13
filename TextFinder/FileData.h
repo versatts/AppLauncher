@@ -76,6 +76,7 @@ public:
 
     /************* search *************/
     // 搜索状态数据
+    bool m_bMatchCase = false;
     char m_searchBuffer[256] = "";
     std::vector<FileSearchState> m_vInfodicSearch;
     // 执行搜索并更新目标行号

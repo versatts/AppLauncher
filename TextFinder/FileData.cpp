@@ -134,30 +134,48 @@ static bool ContainsIgnoreCase(const std::string& line, const std::string& query
     return it != line.end();
 }
 
-static void SearchInLines(const std::vector<std::string>& lines, const std::string& query, FileSearchState& outState) {
+static bool ContainsQuery(const std::string& line, const std::string& query, bool matchCase) {
+    if (query.empty()) return false;
+
+    if (matchCase) {
+        // 严格大小写：直接使用标准库 find
+        return line.find(query) != std::string::npos;
+    }
+    else {
+        // 忽略大小写
+        auto it = std::search(
+            line.begin(), line.end(),
+            query.begin(), query.end(),
+            [](char ch1, char ch2) {
+                return std::toupper(static_cast<unsigned char>(ch1)) == std::toupper(static_cast<unsigned char>(ch2));
+            }
+        );
+        return it != line.end();
+    }
+}
+
+static void SearchInLines(const std::vector<std::string>& lines, const std::string& query, bool matchCase, FileSearchState& outState) {
     outState.Clear();
     if (query.empty()) return;
 
     for (int i = 0; i < static_cast<int>(lines.size()); ++i) {
-        if (ContainsIgnoreCase(lines[i], query)) {
+        if (ContainsQuery(lines[i], query, matchCase)) {
             outState.matchedLines.push_back(i);
         }
     }
 
     if (!outState.matchedLines.empty()) {
         outState.currentMatchIdx = 0;
-        outState.needScroll = true;
+        outState.selectedLine = outState.matchedLines[0];
+        outState.needScrollLeft = true;
+        outState.needScrollRight = true;
     }
 }
 
 void FileData::SearchAndLocate() {
     std::string query(m_searchBuffer);
-
-    int i = 0;
-    for (auto a : m_allFileLines)
-    {
-        SearchInLines(a, query, m_vInfodicSearch[i]);
-        i++;
+    for (size_t i = 0; i < m_allFileLines.size(); ++i) {
+        SearchInLines(m_allFileLines[i], query, m_bMatchCase, m_vInfodicSearch[i]);
     }
 }
 
