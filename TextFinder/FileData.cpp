@@ -178,9 +178,38 @@ void FileData::SelectLine(const std::vector<std::string>& lines, FileSearchState
 // 2. 其余按 ',' ')' '(' 空格 制表符 '=' 分割，丢弃分隔符
 std::vector<std::string> FileData::TokenizeLine(const std::string& line) {
     std::vector<std::string> tokens;
-    const std::string delimiters = ",)( \t\r\n=:";
+    const std::string delimiters = ",)( \t\r\n=:/";
 
-    // 1. 循环提取所有完整的 (...) 整体（支持多组如 ()() 以及内部嵌套）
+    // 辅助 Lambda：安全添加非空且不重复的词条
+    auto addUniqueToken = [&tokens](const std::string& t) {
+        if (!t.empty() && std::find(tokens.begin(), tokens.end(), t) == tokens.end()) {
+            tokens.push_back(t);
+        }
+        };
+
+    // 1. 提取 '=' 左右两侧的完整字符串（自动去除首尾空白符）
+    size_t eqPos = line.find('=');
+    if (eqPos != std::string::npos) {
+        const std::string trimChars = " \t\r\n";
+
+        // 左侧部分
+        std::string leftPart = line.substr(0, eqPos);
+        size_t lStart = leftPart.find_first_not_of(trimChars);
+        if (lStart != std::string::npos) {
+            size_t lEnd = leftPart.find_last_not_of(trimChars);
+            addUniqueToken(leftPart.substr(lStart, lEnd - lStart + 1));
+        }
+
+        // 右侧部分
+        std::string rightPart = line.substr(eqPos + 1);
+        size_t rStart = rightPart.find_first_not_of(trimChars);
+        if (rStart != std::string::npos) {
+            size_t rEnd = rightPart.find_last_not_of(trimChars);
+            addUniqueToken(rightPart.substr(rStart, rEnd - rStart + 1));
+        }
+    }
+
+    // 2. 循环提取所有完整的 (...) 整体（支持多组如 ()() 以及内部嵌套）
     size_t searchPos = 0;
     while (searchPos < line.size()) {
         size_t openParen = line.find('(', searchPos);
@@ -197,29 +226,28 @@ std::vector<std::string> FileData::TokenizeLine(const std::string& line) {
             else if (line[i] == ')') {
                 depth--;
                 if (depth == 0) {
-                    tokens.push_back(line.substr(openParen, i - openParen + 1));
-                    searchPos = i + 1; // 从当前右括号的下一个字符继续寻找下一组 ()
+                    addUniqueToken(line.substr(openParen, i - openParen + 1));
+                    searchPos = i + 1;
                     closed = true;
                     break;
                 }
             }
         }
 
-        // 如果左括号没有对应的右括号闭合，跳过当前左括号继续向后查找
         if (!closed) {
             searchPos = openParen + 1;
         }
     }
 
-    // 2. 按原有规则拆分所有独立词条
+    // 3. 按原有分隔符规则拆分所有独立词条
     size_t start = line.find_first_not_of(delimiters);
     while (start != std::string::npos) {
         size_t end = line.find_first_of(delimiters, start);
         if (end == std::string::npos) {
-            tokens.push_back(line.substr(start));
+            addUniqueToken(line.substr(start));
             break;
         }
-        tokens.push_back(line.substr(start, end - start));
+        addUniqueToken(line.substr(start, end - start));
         start = line.find_first_not_of(delimiters, end);
     }
 
