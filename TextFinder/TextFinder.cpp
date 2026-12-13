@@ -347,7 +347,11 @@ void RenderOneFrame()
             ImVec2 winPos = ImGui::GetWindowPos();
             float winWidth = ImGui::GetWindowWidth();
             float padX = ImGui::GetStyle().WindowPadding.x;
-            float titleHeight = ImGui::GetFontSize() + ImGui::GetStyle().FramePadding.y * 2.0f;
+            float frPadY = ImGui::GetStyle().FramePadding.y;
+            float titleHeight = ImGui::GetFontSize() + frPadY * 2.0f;
+            float iconSize = 24;
+            float TH1 = iconSize + frPadY * 2; 
+            titleHeight = max(titleHeight, TH1);
             ImDrawList* drawList = ImGui::GetWindowDrawList();
 
             // 1. 繪製自訂標題列背景
@@ -363,7 +367,6 @@ void RenderOneFrame()
             float currentX = winPos.x + padX;
             if (theApp.m_file.m_texTitle) // 判空保護，避免無效紋理導致黑塊
             {
-                float iconSize = 24;
                 float iconOffsetY = (titleHeight - iconSize) * 0.5f;
                 drawList->AddImage(
                     theApp.m_file.m_texTitle,

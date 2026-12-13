@@ -178,7 +178,7 @@ void FileData::SelectLine(const std::vector<std::string>& lines, FileSearchState
 // 2. 其余按 ',' ')' '(' 空格 制表符 '=' 分割，丢弃分隔符
 std::vector<std::string> FileData::TokenizeLine(const std::string& line) {
     std::vector<std::string> tokens;
-    const std::string delimiters = ",)( \t\r\n=";
+    const std::string delimiters = ",)( \t\r\n=:";
 
     // 1. 循环提取所有完整的 (...) 整体（支持多组如 ()() 以及内部嵌套）
     size_t searchPos = 0;

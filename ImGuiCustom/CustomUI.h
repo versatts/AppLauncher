@@ -36,8 +36,10 @@ public:
 	static FnFillCustom s_pFnFillCustom;//自定义填充上面两种按钮
 
 	//无padding的imagebutton, 图多大，按钮就多大
-	static bool ImageButtonNP(const char* id, ImTextureID icon, const ImVec2& size);
-
+	static bool ImageButtonNP(const char* id, ImTextureID icon, const ImVec2& size
+		, const ImVec2& uv0 = ImVec2(0, 0), const ImVec2& uv1 = ImVec2(1, 1), const ImVec4& bg_col = ImVec4(0, 0, 0, 0), const ImVec4& tint_col = ImVec4(1, 1, 1, 1));
+	static void SetNextFBS(float fbs);
+	static void SetNextFP(float fp);
 
 	/************************** combo *********************************/
 	static bool Combo(const char* label, int* current_item, const char* const items[], int items_count,
@@ -98,5 +100,12 @@ namespace CustomTab
 	// 結束自訂分頁列並畫出底部分隔線
 	void EndTabBar();
 }
+
+namespace CustomParam
+{
+	extern float fNextFrameBorderSize;
+	extern float fNextFramePadding;
+}
+
 
 #endif

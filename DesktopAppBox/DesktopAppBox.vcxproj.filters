@@ -9,46 +9,90 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="monitor.h" />
-    <ClInclude Include="link.h" />
-    <ClInclude Include="ResLoader.h" />
-    <ClInclude Include="TabHeadUI.h" />
-    <ClInclude Include="FolderUI.h" />
-    <ClInclude Include="FolderUIData.h" />
-    <ClInclude Include="Application.h" />
-    <ClInclude Include="AppConfig.h" />
     <ClInclude Include="..\ImGuiCustom\ImGuiObj.h">
       <Filter>ImGuiCustom</Filter>
     </ClInclude>
     <ClInclude Include="..\ImGuiCustom\CustomUI.h">
       <Filter>ImGuiCustom</Filter>
     </ClInclude>
-    <ClInclude Include="Hook.h" />
-    <ClInclude Include="FontPreview.h" />
-    <ClInclude Include="DragGhost.h" />
+    <ClInclude Include="AppConfig.h">
+      <Filter>sources</Filter>
+    </ClInclude>
+    <ClInclude Include="Application.h">
+      <Filter>sources</Filter>
+    </ClInclude>
+    <ClInclude Include="DragGhost.h">
+      <Filter>sources</Filter>
+    </ClInclude>
+    <ClInclude Include="FolderUI.h">
+      <Filter>sources</Filter>
+    </ClInclude>
+    <ClInclude Include="FolderUIData.h">
+      <Filter>sources</Filter>
+    </ClInclude>
+    <ClInclude Include="FontPreview.h">
+      <Filter>sources</Filter>
+    </ClInclude>
+    <ClInclude Include="Hook.h">
+      <Filter>sources</Filter>
+    </ClInclude>
+    <ClInclude Include="link.h">
+      <Filter>sources</Filter>
+    </ClInclude>
+    <ClInclude Include="monitor.h">
+      <Filter>sources</Filter>
+    </ClInclude>
+    <ClInclude Include="ResLoader.h">
+      <Filter>sources</Filter>
+    </ClInclude>
+    <ClInclude Include="TabHeadUI.h">
+      <Filter>sources</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="main.cpp">
       <Filter>sources</Filter>
     </ClCompile>
-    <ClCompile Include="link.cpp" />
-    <ClCompile Include="ResLoader.cpp" />
-    <ClCompile Include="TabHeadUI.cpp" />
-    <ClCompile Include="FolderUI.cpp" />
-    <ClCompile Include="FolderUIData.cpp" />
-    <ClCompile Include="Application.cpp" />
-    <ClCompile Include="AppConfig.cpp" />
     <ClCompile Include="..\ImGuiCustom\ImGuiObj.cpp">
       <Filter>ImGuiCustom</Filter>
     </ClCompile>
     <ClCompile Include="..\ImGuiCustom\CustomUI.cpp">
       <Filter>ImGuiCustom</Filter>
     </ClCompile>
-    <ClCompile Include="Hook.cpp" />
-    <ClCompile Include="FontPreview.cpp" />
-    <ClCompile Include="DragGhost.cpp" />
+    <ClCompile Include="AppConfig.cpp">
+      <Filter>sources</Filter>
+    </ClCompile>
+    <ClCompile Include="Application.cpp">
+      <Filter>sources</Filter>
+    </ClCompile>
+    <ClCompile Include="DragGhost.cpp">
+      <Filter>sources</Filter>
+    </ClCompile>
+    <ClCompile Include="FolderUI.cpp">
+      <Filter>sources</Filter>
+    </ClCompile>
+    <ClCompile Include="FolderUIData.cpp">
+      <Filter>sources</Filter>
+    </ClCompile>
+    <ClCompile Include="FontPreview.cpp">
+      <Filter>sources</Filter>
+    </ClCompile>
+    <ClCompile Include="Hook.cpp">
+      <Filter>sources</Filter>
+    </ClCompile>
+    <ClCompile Include="link.cpp">
+      <Filter>sources</Filter>
+    </ClCompile>
+    <ClCompile Include="ResLoader.cpp">
+      <Filter>sources</Filter>
+    </ClCompile>
+    <ClCompile Include="TabHeadUI.cpp">
+      <Filter>sources</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
-    <None Include="..\README.txt" />
+    <None Include="..\README.txt">
+      <Filter>sources</Filter>
+    </None>
   </ItemGroup>
 </Project>

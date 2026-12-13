@@ -20,7 +20,7 @@ std::string GetWindowsAccentColor() {
     );
 
     // 如果讀取失敗
-    if (status != ERROR_SUCCESS) {
+    if (status != ERROR_SUCCESS || bgrColor == 0xFFFFFFFF) {
         return "#7092BE";
     }
 
@@ -177,6 +177,7 @@ void Application::InitImGuiContext(float fScale)
     colors[ImGuiCol_WindowBg] = arrMC[1];
     colors[ImGuiCol_ChildBg] = arrMC[2];
     colors[ImGuiCol_Border] = arrMC[5];
+    colors[ImGuiCol_Border].w = 0.8;
 
     colors[ImGuiCol_FrameBg] = arrMC[4];
     colors[ImGuiCol_FrameBgHovered] = arrMC[6];

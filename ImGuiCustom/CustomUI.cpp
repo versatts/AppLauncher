@@ -2,6 +2,20 @@
 #include <unordered_map>
 #if IMGUI
  
+namespace CustomParam
+{
+	float fNextFrameBorderSize = 0;
+	float fNextFramePadding = 0;
+}
+void CustomUI::SetNextFBS(float fbs)
+{
+	CustomParam::fNextFrameBorderSize = fbs;
+}
+void CustomUI::SetNextFP(float fp)
+{
+	CustomParam::fNextFramePadding = fp;
+}
+
 CustomUI::FnFillCustom CustomUI::s_pFnFillCustom = nullptr;
 
 std::string CustomUI::weekdays[7];
@@ -1283,11 +1297,15 @@ void CustomUI::SearchIconInputText(const char* id, std::string* text, float widt
 
 
 
-bool CustomUI::ImageButtonNP(const char* id, ImTextureID icon, const ImVec2& size)
+bool CustomUI::ImageButtonNP(const char* id, ImTextureID icon, const ImVec2& size
+	, const ImVec2& uv0, const ImVec2& uv1, const ImVec4& bg_col, const ImVec4& tint_col)
 {
 	// 1. 消除內距與邊框，讓按鈕大小與圖片 1:1 吻合
-	ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(0.0f, 0.0f));
-	ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 0.0f);
+	ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(CustomParam::fNextFramePadding, CustomParam::fNextFramePadding));
+	ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, CustomParam::fNextFrameBorderSize);
+
+	CustomParam::fNextFramePadding = 0;
+	CustomParam::fNextFrameBorderSize = 0;
 
 	// 2. 取得當前主題的 Hovered 與 Active 顏色，僅修改其 Alpha 透明度
 	ImVec4 colHovered = ImGui::GetStyleColorVec4(ImGuiCol_ButtonHovered);
@@ -1300,7 +1318,7 @@ bool CustomUI::ImageButtonNP(const char* id, ImTextureID icon, const ImVec2& siz
 	ImGui::PushStyleColor(ImGuiCol_ButtonHovered, colHovered);
 	ImGui::PushStyleColor(ImGuiCol_ButtonActive, colActive);
 
-	bool clicked = ImGui::ImageButton(id, icon, size);
+	bool clicked = ImGui::ImageButton(id, icon, size, uv0, uv1, bg_col, tint_col);
 
 	ImGui::PopStyleColor(3);
 	ImGui::PopStyleVar(2);

@@ -1,6 +1,6 @@
 ﻿#include "BrowserAndSearchUI.h"
 #include "FileData.h"
-
+#include "CustomUI.h"
 void BrowserAndSearchUI::Render(FileData* pFD, const ImVec2& size)
 {
     const char* childWindowId = "##BrowserAndSearchUI";
@@ -34,7 +34,7 @@ void BrowserAndSearchUI::Render(FileData* pFD, const ImVec2& size)
 
         // ================= 2. 高度计算与滚动判定 =================
         float availableHeight = ImGui::GetContentRegionAvail().y;
-        float iconw = 24.0f;
+        float iconw = 20.0f;
         float itemSpacingY = ImGui::GetStyle().ItemSpacing.y;
         float headerLineHeight = (std::max)(ImGui::GetFrameHeight(), iconw) + itemSpacingY;
 
@@ -46,8 +46,8 @@ void BrowserAndSearchUI::Render(FileData* pFD, const ImVec2& size)
         if (nFile > 0)
         {
             oneHeight = (availableHeight + itemSpacingY) / nFile - headerLineHeight - itemSpacingY * (1 + nSpace);
-            if (oneHeight < 50.5f) {
-                oneHeight = 50.5f;
+            if (oneHeight < 100) {
+                oneHeight = 100;
                 needListScroll = true; // 单块高度触底，开启外层列表容器的垂直滚动
             }
         }
@@ -81,9 +81,18 @@ void BrowserAndSearchUI::Render(FileData* pFD, const ImVec2& size)
                     pFD->m_vInfodicSearch[i].NextMatch();
                 }
 
+                float btnBottomY = ImGui::GetItemRectMax().y;
                 ImGui::SameLine();
-                ImGui::Image(pFD->m_texFile, ImVec2(iconw, iconw));
-                ImGui::SameLine();
+                ImVec2 curScreenPos = ImGui::GetCursorScreenPos();
+                ImGui::SetCursorScreenPos(ImVec2(curScreenPos.x, btnBottomY - iconw));
+                ImVec4 tCol = ImGui::GetStyleColorVec4(ImGuiCol_Border);
+                ImGui::Image(pFD->m_texFile, ImVec2(iconw, iconw), ImVec2(0.0f, 0.0f), ImVec2(1.0f, 1.0f),
+                    tCol, ImVec4(1.0f, 0.8f, 0.2f, 0.0f));
+                
+                btnBottomY = ImGui::GetItemRectMax().y;
+                ImGui::SameLine(0, 1);
+                curScreenPos = ImGui::GetCursorScreenPos();
+                ImGui::SetCursorScreenPos(ImVec2(curScreenPos.x, btnBottomY - ImGui::GetTextLineHeight() - ImGui::GetStyle().FramePadding.y));
                 ImGui::TextDisabled(u8"%s (共 %zu 行)", pFD->m_arrFile[i].c_str(), pFD->m_allFileLines[i].size());
 
                 if (!pFD->m_vInfodicSearch[i].matchedLines.empty()) {
@@ -148,15 +157,11 @@ void BrowserAndSearchUI::RenderTextWithLineNumbers( const char* id, FileData* pF
         }
 
         ImDrawList* drawList = ImGui::GetWindowDrawList();
-        float windowWidth = ImGui::GetWindowWidth();
-        float scrollX = ImGui::GetScrollX();
 
         ImGuiListClipper clipper;
         clipper.Begin(static_cast<int>(lines.size()), lineHeight);
         while (clipper.Step()) {
             for (int row = clipper.DisplayStart; row < clipper.DisplayEnd; row++) {
-                ImVec2 rowScreenPos = ImGui::GetCursorScreenPos();
-
                 bool isCurrentTarget = (row == currentTargetLine);
                 bool isAnyMatch = isCurrentTarget || std::binary_search(
                     searchState.matchedLines.begin(),
@@ -164,28 +169,12 @@ void BrowserAndSearchUI::RenderTextWithLineNumbers( const char* id, FileData* pF
                     row
                 );
 
-                // 绘制搜索高亮背景
-                if (isCurrentTarget) {
-                    drawList->AddRectFilled(
-                        ImVec2(rowScreenPos.x, rowScreenPos.y),
-                        ImVec2(rowScreenPos.x + windowWidth + scrollX, rowScreenPos.y + lineHeight),
-                        IM_COL32(230, 140, 20, 95)
-                    );
-                }
-                else if (isAnyMatch) {
-                    drawList->AddRectFilled(
-                        ImVec2(rowScreenPos.x, rowScreenPos.y),
-                        ImVec2(rowScreenPos.x + windowWidth + scrollX, rowScreenPos.y + lineHeight),
-                        IM_COL32(255, 235, 80, 40)
-                    );
-                }
-
-                // 绘制灰色行号
+                // 1. 绘制灰色行号
                 char lineNumBuf[32];
                 snprintf(lineNumBuf, sizeof(lineNumBuf), "%*d ", maxDigits, row + 1);
                 ImGui::TextColored(ImVec4(0.55f, 0.55f, 0.55f, 1.0f), "%s", lineNumBuf);
 
-                // 绘制正文与交互
+                // 2. 绘制正文与交互
                 ImGui::SameLine(gutterWidth);
                 ImGui::PushID(row);
 
@@ -200,6 +189,19 @@ void BrowserAndSearchUI::RenderTextWithLineNumbers( const char* id, FileData* pF
 
                 if (isCurrentTarget) {
                     ImGui::PopStyleColor();
+                }
+
+                // 3. 直接获取 Selectable 刚刚生成的精确矩形坐标绘制高亮背景，与鼠标选中框分毫不差
+                if (isCurrentTarget || isAnyMatch) {
+                    ImVec2 itemMin = ImGui::GetItemRectMin();
+                    ImVec2 itemMax = ImGui::GetItemRectMax();
+                    // 补齐 Selectable 内部上下扩充的半个 ItemSpacing，使其与原生选中框一模一样
+                    float halfSpacingY = ImGui::GetStyle().ItemSpacing.y * 0.5f;
+                    itemMin.y -= halfSpacingY;
+                    itemMax.y += halfSpacingY;
+
+                    ImU32 bgCol = isCurrentTarget ? IM_COL32(230, 140, 20, 95) : IM_COL32(255, 235, 80, 40);
+                    drawList->AddRectFilled(itemMin, itemMax, bgCol);
                 }
 
                 // 右键菜单：自动分词并点击复制词条
