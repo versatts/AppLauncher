@@ -75,6 +75,7 @@ void SaveAppDataOnExit()
         }
     }
 
+    gCfg.SetHistoryList(theApp.m_file.m_historyList);
     // 3. 统一写入注册表
     gCfg.Save();
 }
@@ -98,6 +99,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
 
 
     gCfg.Load(100, 100, (int)(DEFAULT_IMGUI_W * main_scale), (int)(DEFAULT_IMGUI_H * main_scale));
+    theApp.m_file.m_historyList = gCfg.m_historyList;
     gCfg.m_nWinW = max(400, gCfg.m_nWinW);
     gCfg.m_nWinH = max(300, gCfg.m_nWinH);
     HWND hwnd = ::CreateWindowExW(
@@ -203,60 +205,107 @@ LRESULT WINAPI WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
         return true;
     switch (msg)
     {
+        // 【新增】解决无边框窗口最大化遮挡任务栏的问题
+    case WM_GETMINMAXINFO:
+    {
+        MINMAXINFO* mmi = reinterpret_cast<MINMAXINFO*>(lParam);
+        // 获取窗口当前所在显示器的工作区（自动扣除任务栏高度/宽度，兼容多显示器及自动隐藏任务栏）
+        HMONITOR hMonitor = ::MonitorFromWindow(hWnd, MONITOR_DEFAULTTONEAREST);
+        if (hMonitor)
+        {
+            MONITORINFO mi = { sizeof(mi) };
+            if (::GetMonitorInfoW(hMonitor, &mi))
+            {
+                RECT rcWork = mi.rcWork;
+                RECT rcMonitor = mi.rcMonitor;
+                mmi->ptMaxPosition.x = rcWork.left - rcMonitor.left;
+                mmi->ptMaxPosition.y = rcWork.top - rcMonitor.top;
+                mmi->ptMaxSize.x = rcWork.right - rcWork.left;
+                mmi->ptMaxSize.y = rcWork.bottom - rcWork.top;
+            }
+        }
+        return 0;
+    }
+
     case WM_NCHITTEST:
     {
         POINT screenPt = { (int)(short)LOWORD(lParam), (int)(short)HIWORD(lParam) };
         RECT rcWin;
         ::GetWindowRect(hWnd, &rcWin);
 
-        // 1. 先判斷視窗四邊與四角的縮放感應區（6 像素寬）
-        const int border = 6;
-        bool onLeft = (screenPt.x >= rcWin.left && screenPt.x < rcWin.left + border);
-        bool onRight = (screenPt.x <= rcWin.right && screenPt.x > rcWin.right - border);
-        bool onTop = (screenPt.y >= rcWin.top && screenPt.y < rcWin.top + border);
-        bool onBottom = (screenPt.y <= rcWin.bottom && screenPt.y > rcWin.bottom - border);
+        BOOL isMaximized = ::IsZoomed(hWnd);
 
-        if (onTop && onLeft)     return HTTOPLEFT;
-        if (onTop && onRight)    return HTTOPRIGHT;
-        if (onBottom && onLeft)  return HTBOTTOMLEFT;
-        if (onBottom && onRight) return HTBOTTOMRIGHT;
-        if (onTop)               return HTTOP;
-        if (onBottom)            return HTBOTTOM;
-        if (onLeft)              return HTLEFT;
-        if (onRight)             return HTRIGHT;
+        // 1. 仅在【非最大化】状态下才检测四边与四角的缩放感应区
+        if (!isMaximized)
+        {
+            const int border = 6;
+            bool onLeft = (screenPt.x >= rcWin.left && screenPt.x < rcWin.left + border);
+            bool onRight = (screenPt.x <= rcWin.right && screenPt.x > rcWin.right - border);
+            bool onTop = (screenPt.y >= rcWin.top && screenPt.y < rcWin.top + border);
+            bool onBottom = (screenPt.y <= rcWin.bottom && screenPt.y > rcWin.bottom - border);
 
-        // 2. 再判斷自訂標題列拖曳移動區域
+            if (onTop && onLeft)     return HTTOPLEFT;
+            if (onTop && onRight)    return HTTOPRIGHT;
+            if (onBottom && onLeft)  return HTBOTTOMLEFT;
+            if (onBottom && onRight) return HTBOTTOMRIGHT;
+            if (onTop)               return HTTOP;
+            if (onBottom)            return HTBOTTOM;
+            if (onLeft)              return HTLEFT;
+            if (onRight)             return HTRIGHT;
+        }
+
+        // 2. 判断自定义标题栏区域
         POINT clientPt = screenPt;
         ::ScreenToClient(hWnd, &clientPt);
 
-        float titleHeight = ImGui::GetFontSize() + ImGui::GetStyle().FramePadding.y * 2.0f;
+        // 注意：这里的 titleHeight 计算必须与 RenderOneFrame() 中的实际高度保持一致！
+        float frPadY = ImGui::GetStyle().FramePadding.y;
+        float titleHeight = (std::max)(ImGui::GetFontSize() + frPadY * 2.0f, 24.0f + frPadY * 2.0f);
         int winWidth = rcWin.right - rcWin.left;
 
-        // 標題列區域（扣除頂部縮放邊緣與右側自訂按鈕寬度）
-        if (clientPt.y >= border && clientPt.y < (int)titleHeight &&
-            clientPt.x >= border && clientPt.x < (winWidth - (int)titleHeight))
+        // 最大化时顶部没有缩放边框，从 clientPt.y >= 0 开始整个标题栏都有效
+        int topEdge = isMaximized ? 0 : 6;
+        int leftEdge = isMaximized ? 0 : 6;
+        int rightButtonsWidth = static_cast<int>(titleHeight * 3.0f);
+
+        if (clientPt.y >= topEdge && clientPt.y < static_cast<int>(titleHeight) &&
+            clientPt.x >= leftEdge && clientPt.x < (winWidth - rightButtonsWidth))
         {
-            return HTCAPTION;
+            return HTCAPTION; // 返回 HTCAPTION 后，Windows 原生支持拖动以及双击最大化/还原
         }
 
         return HTCLIENT;
     }
-    case WM_CREATE:
-        break;
+
     case WM_CLOSE:
     {
-        RECT rcWin;
-        if (::GetWindowRect(hWnd, &rcWin))
+        // 【修改】使用 GetWindowPlacement 获取正常（非最大化/非最小化）状态下的窗口位置与尺寸
+        WINDOWPLACEMENT wp = { sizeof(WINDOWPLACEMENT) };
+        if (::GetWindowPlacement(hWnd, &wp))
         {
-            g_FinalWinX = rcWin.left;
-            g_FinalWinY = rcWin.top;
-            g_FinalWinW = rcWin.right - rcWin.left;
-            g_FinalWinH = rcWin.bottom - rcWin.top;
+            RECT rcNormal = wp.rcNormalPosition;
+            g_FinalWinX = rcNormal.left;
+            g_FinalWinY = rcNormal.top;
+            g_FinalWinW = rcNormal.right - rcNormal.left;
+            g_FinalWinH = rcNormal.bottom - rcNormal.top;
             g_HasFinalGeometry = true;
         }
         g_bStart = (1 == (int)wParam);
     }
     break;
+    case WM_NCLBUTTONDBLCLK:
+    {
+        // 当用户在 HTCAPTION（自定义标题栏区域）双击鼠标左键时触发
+        if (wParam == HTCAPTION)
+        {
+            BOOL isMaximized = ::IsZoomed(hWnd);
+            ::ShowWindow(hWnd, isMaximized ? SW_RESTORE : SW_MAXIMIZE);
+            return 0; // 拦截已处理，不交给 DefWindowProc
+        }
+        break;
+    }
+    case WM_CREATE:
+        break;
     case WM_QUERYENDSESSION:
     {
         // 僅告知系統同意關機，不要在這裡 SendMessage(WM_CLOSE)，讓後續 WM_ENDSESSION 完整執行保存
@@ -306,11 +355,17 @@ LRESULT WINAPI WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
 
 void RenderOneFrame()
 {
+    static bool s_isRendering = false;
+    if (s_isRendering)
+        return; // 如果当前正在渲染某一帧，直接跳过重入调用
+
     if (!theApp.m_pD || !theApp.m_pSC)
         return;
 
     if (g_SwapChainOccluded && theApp.m_pSC->Present(0, DXGI_PRESENT_TEST) == DXGI_STATUS_OCCLUDED)
         return;
+
+    s_isRendering = true;
     g_SwapChainOccluded = false;
 
     // 處理視窗大小改變時的 SwapChain 重建
@@ -344,15 +399,15 @@ void RenderOneFrame()
         {
             ImGui::Begin("###MainWindow", nullptr, win_flags);
 
-            // ==================== 【精簡版自訂標題列】 ====================
+            // ==================== 【完整版自訂標題列】 ====================
             ImVec2 winPos = ImGui::GetWindowPos();
             float winWidth = ImGui::GetWindowWidth();
             float padX = ImGui::GetStyle().WindowPadding.x;
             float frPadY = ImGui::GetStyle().FramePadding.y;
             float titleHeight = ImGui::GetFontSize() + frPadY * 2.0f;
-            float iconSize = 24;
-            float TH1 = iconSize + frPadY * 2; 
-            titleHeight = max(titleHeight, TH1);
+            float iconSize = 24.0f;
+            float TH1 = iconSize + frPadY * 2.0f;
+            titleHeight = (std::max)(titleHeight, TH1);
             ImDrawList* drawList = ImGui::GetWindowDrawList();
 
             // 1. 繪製自訂標題列背景
@@ -366,7 +421,7 @@ void RenderOneFrame()
 
             // 2. 左側圖示與標題文字
             float currentX = winPos.x + padX;
-            if (theApp.m_file.m_texTitle) // 判空保護，避免無效紋理導致黑塊
+            if (theApp.m_file.m_texTitle)
             {
                 float iconOffsetY = (titleHeight - iconSize) * 0.5f;
                 drawList->AddImage(
@@ -374,7 +429,7 @@ void RenderOneFrame()
                     ImVec2(currentX, winPos.y + iconOffsetY),
                     ImVec2(currentX + iconSize, winPos.y + iconOffsetY + iconSize)
                 );
-                currentX += iconSize + 6.0f; // 圖示與文字之間留出 6px 間距
+                currentX += iconSize + 6.0f;
             }
 
             float textOffsetY = (titleHeight - ImGui::GetFontSize()) * 0.5f;
@@ -385,38 +440,117 @@ void RenderOneFrame()
             );
 
             {
-                // 5. 最右側：自訂圖示按鈕
-                ImVec2 rightBtnPos(winPos.x + winWidth - titleHeight, winPos.y);
-                ImGui::SetCursorScreenPos(rightBtnPos);
-                if (ImGui::InvisibleButton("##TitleRightActionBtn", ImVec2(titleHeight, titleHeight)))
+                float btnW = titleHeight; // 每個按鈕為正方形 (寬度 = 標題欄高度)
+                BOOL isMaximized = ::IsZoomed(g_hwnd); // 查詢 Win32 視窗是否處於最大化狀態
+
+                // 3. 標題欄空白區域：支援滑鼠雙擊 最大化 / 還原（需排除右側 3 個按鈕區域）
+                float dragAreaWidth = winWidth - btnW * 3.0f;
+                if (dragAreaWidth > 0.0f)
                 {
-                    // 🎯 在這裡執行您想要的功能（例如：沉到底層 / 關閉確認）
-                    ::PostMessage(g_hwnd, WM_CLOSE, 0, 0);
+                    ImGui::SetCursorScreenPos(winPos);
+                    ImGui::InvisibleButton("##TitleBarDoubleClickArea", ImVec2(dragAreaWidth, titleHeight));
+                    if (ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left))
+                    {
+                        ::ShowWindow(g_hwnd, isMaximized ? SW_RESTORE : SW_MAXIMIZE);
+                    }
                 }
-                bool rightHovered = ImGui::IsItemHovered();
-                if (rightHovered)
+
+                // 4. 最右側第 3 個（左起第一個控制鈕）：最小化按鈕
+                ImVec2 minBtnPos(winPos.x + winWidth - btnW * 3.0f, winPos.y);
+                ImGui::SetCursorScreenPos(minBtnPos);
+                if (ImGui::InvisibleButton("##TitleMinBtn", ImVec2(btnW, titleHeight)))
+                {
+                    ::PostMessage(g_hwnd, WM_SYSCOMMAND, SC_MINIMIZE, 0);
+                }
+                bool minHovered = ImGui::IsItemHovered();
+                if (minHovered)
                 {
                     drawList->AddRectFilled(
-                        ImVec2(rightBtnPos.x + 3, rightBtnPos.y + 3),
-                        ImVec2(rightBtnPos.x + titleHeight - 3, rightBtnPos.y + titleHeight - 3),
+                        ImVec2(minBtnPos.x + 3, minBtnPos.y + 3),
+                        ImVec2(minBtnPos.x + btnW - 3, minBtnPos.y + titleHeight - 3),
                         IM_COL32(255, 255, 255, 45), 4.0f
                     );
                 }
-                // 繪製自訂圖示（例如：向下收納箭頭，或換成 drawList->AddImage）
                 {
-                    ImVec2 c(rightBtnPos.x + titleHeight * 0.5f, rightBtnPos.y + titleHeight * 0.5f);
+                    ImVec2 c(minBtnPos.x + btnW * 0.5f, minBtnPos.y + titleHeight * 0.5f);
                     float r = titleHeight * 0.22f;
-                    ImU32 iconCol = rightHovered ? IM_COL32(255, 255, 255, 255) : IM_COL32(210, 210, 210, 230);
-
-                    drawList->AddLine(ImVec2(c.x - r, c.y - r), ImVec2(c.x + r, c.y + r), iconCol, 1.8f);
-                    drawList->AddLine(ImVec2(c.x + r, c.y - r), ImVec2(c.x - r, c.y + r), iconCol, 1.8f);
-//                    drawList->AddLine(ImVec2(c.x - r, c.y - r * 0.4f), ImVec2(c.x, c.y + r * 0.5f), iconCol, 1.8f);
- //                   drawList->AddLine(ImVec2(c.x, c.y + r * 0.5f), ImVec2(c.x + r, c.y - r * 0.4f), iconCol, 1.8f);
+                    ImU32 iconCol = minHovered ? IM_COL32(255, 255, 255, 255) : IM_COL32(210, 210, 210, 230);
+                    // 繪製水平一橫 (最小化圖示)
+                    drawList->AddLine(ImVec2(c.x - r, c.y), ImVec2(c.x + r, c.y), iconCol, 1.8f);
                 }
 
-                // 6. 將游標移到標題列正下方，直接渲染分頁與資料夾內容
-                ImGui::SetCursorScreenPos(ImVec2(winPos.x + padX, winPos.y + titleHeight + ImGui::GetStyle().ItemSpacing.y));
+                // 5. 最右側第 2 個：最大化 / 還原按鈕
+                ImVec2 maxBtnPos(winPos.x + winWidth - btnW * 2.0f, winPos.y);
+                ImGui::SetCursorScreenPos(maxBtnPos);
+                if (ImGui::InvisibleButton("##TitleMaxBtn", ImVec2(btnW, titleHeight)))
+                {
+                    ::PostMessage(g_hwnd, WM_SYSCOMMAND, isMaximized ? SC_RESTORE : SC_MAXIMIZE, 0);
+                }
+                bool maxHovered = ImGui::IsItemHovered();
+                if (maxHovered)
+                {
+                    drawList->AddRectFilled(
+                        ImVec2(maxBtnPos.x + 3, maxBtnPos.y + 3),
+                        ImVec2(maxBtnPos.x + btnW - 3, maxBtnPos.y + titleHeight - 3),
+                        IM_COL32(255, 255, 255, 45), 4.0f
+                    );
+                }
+                {
+                    ImVec2 c(maxBtnPos.x + btnW * 0.5f, maxBtnPos.y + titleHeight * 0.5f);
+                    float r = titleHeight * 0.20f;
+                    ImU32 iconCol = maxHovered ? IM_COL32(255, 255, 255, 255) : IM_COL32(210, 210, 210, 230);
 
+                    if (isMaximized)
+                    {
+                        // 已最大化：繪製雙重疊方框 (還原圖示)
+                        float off = r * 0.35f;
+                        // 後方方框（僅畫頂邊與右邊，避免重疊雜亂）
+                        drawList->AddLine(ImVec2(c.x - r + off, c.y - r - off), ImVec2(c.x + r + off, c.y - r - off), iconCol, 1.5f);
+                        drawList->AddLine(ImVec2(c.x + r + off, c.y - r - off), ImVec2(c.x + r + off, c.y + r - off), iconCol, 1.5f);
+                        // 前方主方框
+                        drawList->AddRect(ImVec2(c.x - r, c.y - r + off), ImVec2(c.x + r - off, c.y + r), iconCol, 0.0f, 0, 1.6f);
+                    }
+                    else
+                    {
+                        // 正常狀態：繪製單個方框 (最大化圖示)
+                        drawList->AddRect(ImVec2(c.x - r, c.y - r), ImVec2(c.x + r, c.y + r), iconCol, 0.0f, 0, 1.6f);
+                    }
+                }
+
+                // 6. 最右側第 1 個：關閉按鈕
+                ImVec2 closeBtnPos(winPos.x + winWidth - btnW, winPos.y);
+                ImGui::SetCursorScreenPos(closeBtnPos);
+                if (ImGui::InvisibleButton("##TitleRightActionBtn", ImVec2(btnW, titleHeight)))
+                {
+                    ::PostMessage(g_hwnd, WM_CLOSE, 0, 0);
+                }
+                bool closeHovered = ImGui::IsItemHovered();
+                if (closeHovered)
+                {
+                    drawList->AddRectFilled(
+                        ImVec2(closeBtnPos.x + 3.0f, closeBtnPos.y + 3.0f),
+                        ImVec2(closeBtnPos.x + btnW - 3.0f, closeBtnPos.y + titleHeight - 3.0f),
+                        IM_COL32(232, 17, 35, 220), 4.0f
+                    );
+                }
+                {
+                    // 1. 对中心坐标向下取整，消除奇数宽高带来的 0.5px 偏移
+                    float cx = std::floor(closeBtnPos.x + btnW * 0.5f) - 0.5f; // 抵消 AddLine 斜线向 +X 的半像素偏移
+                    float cy = std::floor(closeBtnPos.y + titleHeight * 0.5f);
+                    
+                    // 2. 半径也取整数（通常 5.0f ~ 6.0f 最清晰），确保两条对角线完全对称交叉
+                    float r = std::floor(titleHeight * 0.20f);
+                    if (r < 4.0f) r = 4.0f;
+
+                    ImU32 iconCol = closeHovered ? IM_COL32(255, 255, 255, 255) : IM_COL32(210, 210, 210, 230);
+
+
+                    drawList->AddLine(ImVec2(cx - r, cy - r), ImVec2(cx + r, cy + r), iconCol, 1.6f);
+                    drawList->AddLine(ImVec2(cx + r, cy - r), ImVec2(cx - r, cy + r), iconCol, 1.6f);
+                }
+
+                // 7. 將游標移到標題列正下方，繼續渲染下方主內容
+                ImGui::SetCursorScreenPos(ImVec2(winPos.x + padX, winPos.y + titleHeight + ImGui::GetStyle().ItemSpacing.y));
             }
 
             ImVec2 availSize = ImGui::GetContentRegionAvail();
@@ -436,5 +570,5 @@ void RenderOneFrame()
     HRESULT hr = theApp.m_pSC->Present(1, 0);
     g_SwapChainOccluded = (hr == DXGI_STATUS_OCCLUDED);
 
-
+    s_isRendering = false; // 本帧彻底结束后释放锁
 }

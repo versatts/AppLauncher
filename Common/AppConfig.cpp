@@ -31,6 +31,8 @@ void AppConfig::Load(int defaultWinX, int defaultWinY, int defaultWinW, int defa
         m_bFontItalic = (RegReadDword(hKey, L"FontItalic", m_bFontItalic ? 1 : 0) != 0);
         m_nFontSize = static_cast<int>(RegReadDword(hKey, L"FontSize", static_cast<DWORD>(m_nFontSize)));
 
+        m_historyList = RegReadStringListUtf8(hKey, L"SearchHistory");
+
         ::RegCloseKey(hKey);
     }
 
@@ -58,6 +60,8 @@ void AppConfig::Save()
         RegWriteDword(hKey, L"FontBold", m_bFontBold ? 1 : 0);
         RegWriteDword(hKey, L"FontItalic", m_bFontItalic ? 1 : 0);
         RegWriteDword(hKey, L"FontSize", static_cast<DWORD>(m_nFontSize));
+
+        RegWriteStringListUtf8(hKey, L"SearchHistory", m_historyList);
 
         ::RegCloseKey(hKey);
     }
@@ -166,4 +170,63 @@ void AppConfig::LoadSystemFonts()
     std::sort(m_vSystemFonts.begin(), m_vSystemFonts.end(), [](const std::string& a, const std::string& b) {
         return _stricmp(a.c_str(), b.c_str()) < 0;
         });
+}
+
+
+void AppConfig::RegWriteStringListUtf8(HKEY hKey, const wchar_t* name, const std::list<std::string>& strList)
+{
+    // REG_MULTI_SZ 格式：每个字符串以 L'\0' 结尾，整个缓冲区末尾再加一个 L'\0'
+    std::wstring multiWStr;
+    for (const auto& utf8Str : strList)
+    {
+        if (utf8Str.empty()) continue;
+        int wlen = ::MultiByteToWideChar(CP_UTF8, 0, utf8Str.c_str(), -1, nullptr, 0);
+        if (wlen > 0)
+        {
+            std::wstring wItem(wlen, L'\0');
+            ::MultiByteToWideChar(CP_UTF8, 0, utf8Str.c_str(), -1, &wItem[0], wlen);
+            multiWStr.append(wItem.c_str(), wlen); // wlen 已包含末尾的 L'\0'
+        }
+    }
+    multiWStr.push_back(L'\0'); // 结束双空字符（即使列表为空也保证至少有双空字符）
+
+    ::RegSetValueExW(
+        hKey,
+        name,
+        0,
+        REG_MULTI_SZ,
+        reinterpret_cast<const BYTE*>(multiWStr.data()),
+        static_cast<DWORD>(multiWStr.size() * sizeof(wchar_t))
+    );
+}
+
+std::list<std::string> AppConfig::RegReadStringListUtf8(HKEY hKey, const wchar_t* name)
+{
+    std::list<std::string> result;
+    DWORD size = 0;
+    DWORD type = REG_MULTI_SZ;
+
+    if (::RegQueryValueExW(hKey, name, nullptr, &type, nullptr, &size) == ERROR_SUCCESS &&
+        type == REG_MULTI_SZ && size >= sizeof(wchar_t) * 2)
+    {
+        std::wstring multiWStr(size / sizeof(wchar_t), L'\0');
+        if (::RegQueryValueExW(hKey, name, nullptr, &type, reinterpret_cast<BYTE*>(&multiWStr[0]), &size) == ERROR_SUCCESS)
+        {
+            const wchar_t* pCur = multiWStr.c_str();
+            const wchar_t* pEnd = multiWStr.c_str() + (size / sizeof(wchar_t));
+
+            while (pCur < pEnd && *pCur != L'\0')
+            {
+                int utf8Len = ::WideCharToMultiByte(CP_UTF8, 0, pCur, -1, nullptr, 0, nullptr, nullptr);
+                if (utf8Len > 1)
+                {
+                    std::string utf8Item(utf8Len - 1, '\0');
+                    ::WideCharToMultiByte(CP_UTF8, 0, pCur, -1, &utf8Item[0], utf8Len, nullptr, nullptr);
+                    result.push_back(std::move(utf8Item));
+                }
+                pCur += wcslen(pCur) + 1; // 跳到下一条字符串
+            }
+        }
+    }
+    return result;
 }

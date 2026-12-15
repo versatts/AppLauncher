@@ -2,6 +2,7 @@
 #include <windows.h>
 #include <string>
 #include <vector>
+#include <list>
 
 class AppConfig
 {
@@ -14,6 +15,10 @@ public:
 
     void LoadSystemFonts();
 
+    // 【新增】退出前传入历史记录列表，供 Save() 保存到注册表
+    void SetHistoryList(const std::list<std::string>& historyList) {
+        m_historyList = historyList;
+    }
 public:
     std::wstring m_AppName;
     // 窗口几何信息
@@ -32,7 +37,7 @@ public:
 
 
     std::vector<std::string> m_vSystemFonts;
-
+    std::list<std::string> m_historyList; // 【新增】缓存历史记录列表
 private:
     std::wstring REG_APP_PATH = L"Software\\";
 
@@ -40,6 +45,10 @@ private:
     static DWORD RegReadDword(HKEY hKey, const wchar_t* name, DWORD defaultVal);
     static void RegWriteStringUtf8(HKEY hKey, const wchar_t* name, const std::string& utf8Str);
     static std::string RegReadStringUtf8(HKEY hKey, const wchar_t* name, const std::string& defaultVal);
+
+    // 【新增】读写 REG_MULTI_SZ（字符串列表）的辅助函数
+    static void RegWriteStringListUtf8(HKEY hKey, const wchar_t* name, const std::list<std::string>& strList);
+    static std::list<std::string> RegReadStringListUtf8(HKEY hKey, const wchar_t* name);
 };
 
 extern AppConfig gCfg;

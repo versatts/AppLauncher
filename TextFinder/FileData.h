@@ -2,6 +2,7 @@
 #include <windows.h>
 #include <string>
 #include <vector>
+#include <list>
 #include <algorithm>
 
 struct FileSearchState {
@@ -85,5 +86,19 @@ public:
     void SelectLine(const std::vector<std::string>& lines, FileSearchState& state, int lineIdx);
     // 【独立分词函数】按规则分割字符串并丢弃分隔符，后续可直接在此修改规则
     static std::vector<std::string> TokenizeLine(const std::string& line);
+
+    /************* history **************/
+    std::list<std::string> m_historyList; // 历史记录队列（头部为最新加入的字符串）
+    static constexpr size_t MAX_HISTORY_COUNT = 100; // 最大保留历史条数，防止无限增长
+
+    // 将字符串加入历史队列：若已存在相同字符串则删除旧项，并将新项插入最前面
+    void AddToHistory(const std::string& text) {
+        if (text.empty()) return;
+        m_historyList.remove(text); // 自动删除队列中所有相同的旧字符串
+        m_historyList.push_front(text); // 插入到队列最前面
+        if (m_historyList.size() > MAX_HISTORY_COUNT) {
+            m_historyList.pop_back();
+        }
+    }
 };
 

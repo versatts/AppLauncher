@@ -33,11 +33,12 @@ void BrowserAndSearchUI::Render(FileData* pFD, const ImVec2& size)
     // 外层容器依然禁用滚动条，用来固定顶部搜索栏
     if (ImGui::BeginChild(childWindowId, size, true, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse))
     {
-        // ================= 1. 顶部固定区：全局工具与搜索栏 =================
+        // ================= 1. 顶部固定区：第一行（按钮组 + 复选框 + 历史记录下拉框） =================
         if (ImGui::Button(u8"重新加载##ReloadFiles")) {
             pFD->LoadFiles();
         }
         float prevBtnWidth = ImGui::GetItemRectSize().x;
+
         ImGui::SameLine();
         if (ImGui::Button(u8"粘贴##PasteSearch", ImVec2(prevBtnWidth, 0))) {
             const char* clipText = ImGui::GetClipboardText();
@@ -54,20 +55,66 @@ void BrowserAndSearchUI::Render(FileData* pFD, const ImVec2& size)
         ImGui::SameLine();
         if (ImGui::Button(u8"清空##ClearSearch", ImVec2(prevBtnWidth, 0.0f))) {
             pFD->m_searchBuffer[0] = '\0';
-            pFD->SearchAndLocate(); // 触发空字符串搜索，自动清空所有匹配状态与高亮
+            pFD->SearchAndLocate();
         }
 
-        // 新增：搜索框左侧的“严格大小写”复选框
         ImGui::SameLine();
-        if (CompactCheckbox(u8"区分大小写##MatchCase", &pFD->m_bMatchCase)) {
-            pFD->SearchAndLocate(); // 勾选状态切换时立即重新过滤定位
+        if (ImGui::Button(u8"记录##RecordSearch", ImVec2(prevBtnWidth, 0.0f))) {
+            pFD->AddToHistory(pFD->m_searchBuffer);
         }
 
-        //ImGui::SameLine();
+        // 1. 绘制固定 400 宽度的历史记录 Combo
+        ImGui::SameLine();
+        ImGui::SetNextItemWidth(400.0f);
+        char comboPreview[64];
+        snprintf(comboPreview, sizeof(comboPreview), u8"历史记录 (%zu)", pFD->m_historyList.size());
+
+        if (ImGui::BeginCombo("##HistoryCombo", comboPreview)) {
+            if (pFD->m_historyList.empty()) {
+                ImGui::TextDisabled(u8"(暂无历史记录)");
+            }
+            else {
+                float availTextWidth = ImGui::GetContentRegionAvail().x;
+                int idx = 0;
+
+                for (const auto& item : pFD->m_historyList) {
+                    ImGui::PushID(idx++);
+                    if (ImGui::Selectable(item.c_str(), false)) {
+                        ImGui::SetClipboardText(item.c_str());
+                    }
+
+                    if (ImGui::IsItemHovered() && ImGui::CalcTextSize(item.c_str()).x > availTextWidth) {
+                        ImGui::SetTooltip("%s", item.c_str());
+                    }
+                    ImGui::PopID();
+                }
+            }
+            ImGui::EndCombo();
+        }
+
+        // 2. 计算 Checkbox 宽度，并将光标推到最右侧对齐
+        const char* cbLabel = u8"区分大小写##MatchCase";
+        float cbBoxSize = ImGui::GetFontSize();
+        float cbTextWidth = ImGui::CalcTextSize(cbLabel, nullptr, true).x;
+        float checkboxTotalWidth = cbBoxSize + ImGui::GetStyle().ItemInnerSpacing.x + cbTextWidth;
+
+        ImGui::SameLine();
+        float availWidth = ImGui::GetContentRegionAvail().x;
+        if (availWidth > checkboxTotalWidth) {
+            ImGui::SetCursorPosX(ImGui::GetCursorPosX() + availWidth - checkboxTotalWidth);
+        }
+
+        if (CompactCheckbox(cbLabel, &pFD->m_bMatchCase)) {
+            pFD->SearchAndLocate();
+        }
+
+
+        // ================= 第二行：全宽搜索输入框 =================
         ImGui::SetNextItemWidth(-FLT_MIN);
         if (ImGui::InputTextWithHint("##GlobalSearch", u8"输入关键字查找...", pFD->m_searchBuffer, sizeof(pFD->m_searchBuffer))) {
             pFD->SearchAndLocate();
         }
+
         ImGui::Separator();
 
         // ================= 2. 高度计算与滚动判定 =================
@@ -225,7 +272,7 @@ void BrowserAndSearchUI::RenderTextWithLineNumbers(
             ImGui::GetWindowDrawList()->AddRectFilled(itemMin, itemMax, bgCol);
         }
 
-        // 4. 右键菜单：自动分词并点击复制词条
+        // 右键菜单：自动分词并点击复制词条
         if (ImGui::BeginPopupContextItem()) {
             if (searchState.selectedLine != actualRow || searchState.currentTokens.empty()) {
                 pFD->SelectLine(lines, searchState, actualRow);
@@ -242,6 +289,7 @@ void BrowserAndSearchUI::RenderTextWithLineNumbers(
                     ImGui::PushID(static_cast<int>(i));
                     if (ImGui::MenuItem(searchState.currentTokens[i].c_str())) {
                         ImGui::SetClipboardText(searchState.currentTokens[i].c_str());
+                        pFD->AddToHistory(searchState.currentTokens[i]); // 存入历史队列并去重置顶
                     }
                     ImGui::PopID();
                 }
@@ -250,6 +298,7 @@ void BrowserAndSearchUI::RenderTextWithLineNumbers(
             ImGui::Separator();
             if (ImGui::MenuItem(u8"复制整行内容")) {
                 ImGui::SetClipboardText(lines[actualRow].c_str());
+                pFD->AddToHistory(lines[actualRow]); // 存入历史队列并去重置顶
             }
 
             ImGui::EndPopup();
