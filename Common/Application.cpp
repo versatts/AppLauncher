@@ -255,19 +255,20 @@ void Application::InitImGuiContext(float fScale)
     std::string sFont = sFontPath + gCfg.m_sEnFont;
 
     std::string sFallback = sFontPath + "msyhbd.ttc"; // 微軟雅黑
-    ImFont* font0 = io.Fonts->AddFontFromFileTTF(sFallback.c_str(), fontSize, &cfg, io.Fonts->GetGlyphRangesChineseFull());
-    m_vFont.push_back(font0);
+    //ImFont* font0 = io.Fonts->AddFontFromFileTTF(sFallback.c_str(), fontSize, &cfg, io.Fonts->GetGlyphRangesChineseFull());
+    //m_vFont.push_back(font0);
 
     // 檢查檔案是否存在，避免因設定錯誤字體導致崩潰
     ImFont* fontDefault = nullptr;
     float fs = fontSize;
-    int nFont = 0;
+    int nFont = 3;
+    int arr[3] = {0, 4, 6};
     for (int i = 0; i < nFont; i++)
     {
         ImFont* font = nullptr;
-        if (fontSize > i * 2)
+        if (fontSize > arr[i])
         {
-            fs = fontSize - i * 2;
+            fs = fontSize - arr[i];
         }
         cfg.MergeMode = false;
         cfg.GlyphOffset.y = 0;
@@ -286,7 +287,6 @@ void Application::InitImGuiContext(float fScale)
         {
             fontDefault = font;
         }
-        else
         {
             m_vFont.push_back(font);
         }

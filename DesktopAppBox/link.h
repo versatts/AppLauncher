@@ -10,7 +10,6 @@
 
 
 std::wstring GetRootDir();
-std::string GetWindowsAccentColor();
 
 bool CheckSpecificIcon(const std::wstring& exePath, std::wstring& sIcon);
 

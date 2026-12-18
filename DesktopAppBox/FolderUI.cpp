@@ -13,6 +13,7 @@ static ImGuiDragGhost s_dragGhost;
 extern AppConfig gCfg;
 extern ResLoader gRes;
 extern HWND g_hwnd;
+extern Application theApp;
 // 來自 main.cpp：拖出確認後刪除 lnk 檔案，並排隊幀末熱重載當前分頁
 void AppRemoveDragOutItem(const std::wstring& lnkPath);
 
@@ -177,7 +178,7 @@ GridLayout FolderUI::CalcGridLayout(bool bShowText, size_t itemCount)
     g.totalCellHeight = h;
     if (bShowText)
     {
-        ImGui::PushFont(theApp.m_vFont[3]);
+        ImGui::PushFont(theApp.m_vFont[2]);
         g.totalCellHeight = h + g.textGap + ImGui::GetTextLineHeight() + g.textGap;
         ImGui::PopFont();
     }
@@ -263,7 +264,7 @@ GridLayout FolderUI::CalcGridLayout(bool bShowText, size_t itemCount)
             padding,
             g.bShowText && !isEditing,
             app.sDisplay.c_str(),
-            theApp.m_vFont[3],
+            theApp.m_vFont[2],
             g.textGap,//padding * 1.3f,
             &textDoubleClicked, &app.bounceStartTime
         );
@@ -365,8 +366,8 @@ GridLayout FolderUI::CalcGridLayout(bool bShowText, size_t itemCount)
 
                     // 🟢 直接用 ImGui 引擎渲染出與視窗內 100% 同款的拖曳懸浮框！
                     s_dragGhost.ShowFromImGui(
-                        theApp.g_pd3dDevice,
-                        theApp.g_pd3dDeviceContext,
+                        theApp.m_pD,
+                        theApp.m_pDC,
                         (ImTextureID)app.iconSrv,
                         app.sDisplay,
                         true // true = 顯示「移除: xxx」，false = 顯示「移動: xxx」
@@ -580,7 +581,7 @@ GridLayout FolderUI::CalcGridLayout(bool bShowText, size_t itemCount)
                 s_needRefreshPreview = false;
 
                 s_fontPreview.CreatePreviewW(
-                    theApp.g_pd3dDevice,
+                    theApp.m_pD,
                     gCfg.m_sEnFont,
                     gCfg.m_nFontSize,
                     _T("字體預覽 \n Preview 0123"),
@@ -963,8 +964,8 @@ void FolderUI::Render(HWND hwnd, FolderUIData& fud)
                     {
                         const auto& dragApp = (*fud.gpvApp)[s_dragOutFromIdx];
                         s_dragGhost.ShowFromImGui(
-                            theApp.g_pd3dDevice,
-                            theApp.g_pd3dDeviceContext,
+                            theApp.m_pD,
+                            theApp.m_pDC,
                             (ImTextureID)dragApp.iconSrv,
                             dragApp.sDisplay,
                             true // 視窗外紅色提示
@@ -1119,6 +1120,7 @@ bool FolderUI::ImageTextButton(
     ImGuiStorage* storage = ImGui::GetStateStorage();
     ImGuiID hoverStartTimeId = ImGui::GetID("hover_t");
     ImGuiID bounceStartTimeId = ImGui::GetID("bounce_t");
+    ImGuiID hoverScaleId = ImGui::GetID("hover_scale");
     ImGui::PopID();
 
     float now = (float)ImGui::GetTime();
@@ -1129,28 +1131,6 @@ bool FolderUI::ImageTextButton(
         storage->SetFloat(bounceStartTimeId, now);
     }
 
-#if 0
-    // --- 計算 3 秒跳動垂直偏移量 ---
-    float bounceOffsetY = 0.0f;
-    float bounceStartTime = storage->GetFloat(bounceStartTimeId, -10.0f);
-    float bounceElapsed = now - bounceStartTime;
-    const float BOUNCE_DURATION = 3.0f; // 跳動總持續時間：3 秒
-
-    if (bounceElapsed >= 0.0f && bounceElapsed < BOUNCE_DURATION)
-    {
-        // 動畫參數：
-        // maxJumpHeight: 最高跳起像素高度（預設為圖示高度的 22%）
-        // bounceFreq:    跳動頻率（3 秒內約彈跳 5~6 次）
-        // decay:         阻尼衰減係數，讓跳動幅度隨時間自然變小直到平穩停止
-        const float maxJumpHeight = icon_size.y * 0.22f;
-        const float bounceFreq = 6.0f;
-        const float decay = 1.1f;
-
-        float wave = fabsf(sinf(bounceElapsed * bounceFreq));
-        float damping = expf(-bounceElapsed * decay) * (1.0f - bounceElapsed / BOUNCE_DURATION);
-        bounceOffsetY = -maxJumpHeight * wave * damping; // 負值代表向上跳起
-    }
-#endif
     // --- 計算 3 秒跳動垂直偏移量（獨立狀態，互不干擾） ---
     float bounceOffsetY = 0.0f;
     if (p_bounce_start_time != nullptr)
@@ -1177,20 +1157,66 @@ bool FolderUI::ImageTextButton(
 
     ImDrawList* drawList = ImGui::GetWindowDrawList();
 
-    // 4. 繪製上方圖示按鈕的背景框（套用跳動偏移 bounceOffsetY）
+    // 先計算 Hover 過渡進度（0.0f = 常態，1.0f = 完全 Hover），供背景淡出與圖示放大共用
+    bool isIconHovered = hovered && !isMouseInText;
+    float targetScaleT = isIconHovered ? 1.0f : 0.0f;
+    float currentScaleT = storage->GetFloat(hoverScaleId, 0.0f);
+
+    const float scaleSpeed = 16.0f;
+    float dt = ImGui::GetIO().DeltaTime;
+    float diff = targetScaleT - currentScaleT;
+    if (fabsf(diff) > 0.001f)
+    {
+        currentScaleT += diff * (1.0f - expf(-scaleSpeed * dt));
+    }
+    else
+    {
+        currentScaleT = targetScaleT;
+    }
+    storage->SetFloat(hoverScaleId, currentScaleT);
+
+    // 4. 繪製上方圖示按鈕的背景框（隨 currentScaleT 同步漸變為透明）
     ImVec2 btnMin(pos.x, pos.y + bounceOffsetY);
     ImVec2 btnMax(pos.x + btnWidth, pos.y + btnHeight + bounceOffsetY);
-    ImU32 bgCol = ImGui::GetColorU32(
-        active ? ImGuiCol_ButtonActive :
-        hovered ? ImGuiCol_ButtonHovered :
-        ImGuiCol_Button
-    );
-    drawList->AddRectFilled(btnMin, btnMax, bgCol, (float)(padding * 2));
+    ImVec4 bgVec = ImGui::GetStyleColorVec4(active ? ImGuiCol_ButtonActive : ImGuiCol_Button);
+    bgVec.w *= (1.0f - currentScaleT); // currentScaleT 從 0 -> 1 時，Alpha 從原透明度 -> 0（完全透明）
+    if (bgVec.w > 0.001f)
+    {
+        drawList->AddRectFilled(btnMin, btnMax, ImGui::GetColorU32(bgVec), (float)(padding * 2.5));
+    }
 
-    // 5. 繪製應用程式圖示（同步套用跳動偏移 bounceOffsetY）
-    ImVec2 imgMin(pos.x + padding, pos.y + padding + bounceOffsetY);
-    ImVec2 imgMax(imgMin.x + icon_size.x, imgMin.y + icon_size.y);
-    drawList->AddImage(user_texture_id, imgMin, imgMax);
+    // 5. 繪製應用程式圖示（同步套用跳動偏移 bounceOffsetY 與平滑 Hover 縮放）
+    const float maxScale = 1.25f; // 最大放大倍率（1.15f = 放大 15%）
+    float scale = 1.0f + (maxScale - 1.0f) * currentScaleT;
+
+    ImVec2 center(pos.x + btnWidth * 0.5f, pos.y + btnHeight * 0.5f + bounceOffsetY);
+    float halfW = icon_size.x * 0.5f * scale;
+    float halfH = icon_size.y * 0.5f * scale;
+
+    ImVec2 imgMin(center.x - halfW, center.y - halfH);
+    ImVec2 imgMax(center.x + halfW, center.y + halfH);
+
+    ImDrawList* iconDrawList = drawList;
+    bool expandedClip = (scale > 1.0f);
+    if (expandedClip)
+    {
+        // 將裁剪範圍往外擴出足夠空間（例如 16px），避免靠邊緣的圖示被 BeginChild 邊界切掉
+        ImVec2 clipMin = iconDrawList->GetClipRectMin();
+        ImVec2 clipMax = iconDrawList->GetClipRectMax();
+        const float pad = 16.0f;
+        iconDrawList->PushClipRect(
+            ImVec2(clipMin.x - pad, clipMin.y - pad),
+            ImVec2(clipMax.x + pad, clipMax.y + pad),
+            false // false = 不與舊 ClipRect 取交集，真正往外放開裁剪邊界
+        );
+    }
+
+    iconDrawList->AddImage(user_texture_id, imgMin, imgMax);
+
+    if (expandedClip)
+    {
+        iconDrawList->PopClipRect();
+    }
 
     // 6. 繪製下方文字與偵測文字區雙擊
     if (out_text_double_clicked) *out_text_double_clicked = false;

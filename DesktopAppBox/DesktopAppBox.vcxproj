@@ -100,7 +100,7 @@
     <ClCompile>
       <WarningLevel>Level4</WarningLevel>
       <Optimization>Disabled</Optimization>
-      <AdditionalIncludeDirectories>C:\code\imgui;C:\code\imgui\backends;..\ImGuiCustom;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>..\Common;..\..\imgui;..\..\imgui\backends;..\ImGuiCustom;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
       <LanguageStandard>stdcpp17</LanguageStandard>
       <PreprocessorDefinitions>IMGUI;_UNICODE;UNICODE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
@@ -138,7 +138,7 @@
       <Optimization>MaxSpeed</Optimization>
       <FunctionLevelLinking>true</FunctionLevelLinking>
       <IntrinsicFunctions>true</IntrinsicFunctions>
-      <AdditionalIncludeDirectories>C:\code\imgui;C:\code\imgui\backends;..\ImGuiCustom;%(AdditionalIncludeDirectories);</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>..\Common;..\..\imgui;..\..\imgui\backends;..\ImGuiCustom;%(AdditionalIncludeDirectories);</AdditionalIncludeDirectories>
       <BufferSecurityCheck>false</BufferSecurityCheck>
       <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
       <PreprocessorDefinitions>IMGUI;_UNICODE;UNICODE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
@@ -154,10 +154,11 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClInclude Include="..\Common\AppConfig.h" />
+    <ClInclude Include="..\Common\Application.h" />
+    <ClInclude Include="..\Common\ResLoader.h" />
     <ClInclude Include="..\ImGuiCustom\CustomUI.h" />
     <ClInclude Include="..\ImGuiCustom\ImGuiObj.h" />
-    <ClInclude Include="AppConfig.h" />
-    <ClInclude Include="Application.h" />
     <ClInclude Include="DragGhost.h" />
     <ClInclude Include="FolderUI.h" />
     <ClInclude Include="FolderUIData.h" />
@@ -165,14 +166,14 @@
     <ClInclude Include="Hook.h" />
     <ClInclude Include="link.h" />
     <ClInclude Include="monitor.h" />
-    <ClInclude Include="ResLoader.h" />
     <ClInclude Include="TabHeadUI.h" />
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="..\Common\AppConfig.cpp" />
+    <ClCompile Include="..\Common\Application.cpp" />
+    <ClCompile Include="..\Common\ResLoader.cpp" />
     <ClCompile Include="..\ImGuiCustom\CustomUI.cpp" />
     <ClCompile Include="..\ImGuiCustom\ImGuiObj.cpp" />
-    <ClCompile Include="AppConfig.cpp" />
-    <ClCompile Include="Application.cpp" />
     <ClCompile Include="DragGhost.cpp" />
     <ClCompile Include="FolderUI.cpp" />
     <ClCompile Include="FolderUIData.cpp" />
@@ -180,7 +181,6 @@
     <ClCompile Include="Hook.cpp" />
     <ClCompile Include="link.cpp" />
     <ClCompile Include="main.cpp" />
-    <ClCompile Include="ResLoader.cpp" />
     <ClCompile Include="TabHeadUI.cpp" />
   </ItemGroup>
   <ItemGroup>

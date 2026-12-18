@@ -7,6 +7,9 @@
     <Filter Include="ImGuiCustom">
       <UniqueIdentifier>{68cce89a-0627-48d7-93f8-03d44157a180}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Common">
+      <UniqueIdentifier>{8b6b8ce4-1022-4ede-9908-ae226f29b3c3}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\ImGuiCustom\ImGuiObj.h">
@@ -14,12 +17,6 @@
     </ClInclude>
     <ClInclude Include="..\ImGuiCustom\CustomUI.h">
       <Filter>ImGuiCustom</Filter>
-    </ClInclude>
-    <ClInclude Include="AppConfig.h">
-      <Filter>sources</Filter>
-    </ClInclude>
-    <ClInclude Include="Application.h">
-      <Filter>sources</Filter>
     </ClInclude>
     <ClInclude Include="DragGhost.h">
       <Filter>sources</Filter>
@@ -42,11 +39,17 @@
     <ClInclude Include="monitor.h">
       <Filter>sources</Filter>
     </ClInclude>
-    <ClInclude Include="ResLoader.h">
-      <Filter>sources</Filter>
-    </ClInclude>
     <ClInclude Include="TabHeadUI.h">
       <Filter>sources</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Common\AppConfig.h">
+      <Filter>Common</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Common\Application.h">
+      <Filter>Common</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Common\ResLoader.h">
+      <Filter>Common</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
@@ -58,12 +61,6 @@
     </ClCompile>
     <ClCompile Include="..\ImGuiCustom\CustomUI.cpp">
       <Filter>ImGuiCustom</Filter>
-    </ClCompile>
-    <ClCompile Include="AppConfig.cpp">
-      <Filter>sources</Filter>
-    </ClCompile>
-    <ClCompile Include="Application.cpp">
-      <Filter>sources</Filter>
     </ClCompile>
     <ClCompile Include="DragGhost.cpp">
       <Filter>sources</Filter>
@@ -83,11 +80,17 @@
     <ClCompile Include="link.cpp">
       <Filter>sources</Filter>
     </ClCompile>
-    <ClCompile Include="ResLoader.cpp">
-      <Filter>sources</Filter>
-    </ClCompile>
     <ClCompile Include="TabHeadUI.cpp">
       <Filter>sources</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Common\AppConfig.cpp">
+      <Filter>Common</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Common\Application.cpp">
+      <Filter>Common</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Common\ResLoader.cpp">
+      <Filter>Common</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>

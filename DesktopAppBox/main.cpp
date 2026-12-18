@@ -34,12 +34,9 @@ static int g_FinalWinX = 0, g_FinalWinY = 0, g_FinalWinW = 0, g_FinalWinH = 0;
 static bool g_HasFinalGeometry = false;
 static bool g_bStart = false;
 
-AppConfig gCfg;
+AppConfig gCfg(L"AppBox");
 Application theApp;
 // Data
-static ID3D11Device* g_pd3dDevice = nullptr;
-static ID3D11DeviceContext* g_pd3dDeviceContext = nullptr;
-static IDXGISwapChain* g_pSwapChain = nullptr;
 static bool                     g_SwapChainOccluded = false;
 static UINT                     g_ResizeWidth = 0, g_ResizeHeight = 0;
 static ID3D11RenderTargetView* g_mainRenderTargetView = nullptr;
@@ -150,12 +147,8 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
         return 1;
     }
 
-    g_pd3dDevice = theApp.g_pd3dDevice;
-    g_pd3dDeviceContext = theApp.g_pd3dDeviceContext;
-    g_pSwapChain = theApp.g_pSwapChain;
-    g_SwapChainOccluded = theApp.g_SwapChainOccluded;
 
-    gRes.m_pDevice = g_pd3dDevice;
+    gRes.m_pDevice = theApp.m_pD;
 #if 1
     std::vector<std::wstring> vIconDll = {
         L"imageres.dll",L"shell32.dll",L"ddores.dll",L"ieframe.dll",L"inetcpl.cpl",
@@ -189,9 +182,9 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
     theApp.InitImGuiContext(main_scale);
 
     ImGui_ImplWin32_Init(hwnd);
-    ImGui_ImplDX11_Init(g_pd3dDevice, g_pd3dDeviceContext);
+    ImGui_ImplDX11_Init(theApp.m_pD, theApp.m_pDC);
 
-    gFUD.Init(g_pd3dDevice, &gRes);
+    gFUD.Init(theApp.m_pD, &gRes);
 
     gTabUI.m_Idx = 0;
     if (gFUD.gvFolder.size())
@@ -368,7 +361,7 @@ static void HandleDropFiles(HDROP hDrop)
     // 如果有複製任何檔案，直接觸發當前分頁重載
     if (copiedAny)
     {
-        gFUD.ReloadFolder(g_pd3dDevice, &gRes, curIdx);
+        gFUD.ReloadFolder(theApp.m_pD, &gRes, curIdx);
     }
 }
 LRESULT WINAPI WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
@@ -491,7 +484,7 @@ LRESULT WINAPI WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
 
         // 🟢 拖曳縮放期間立即重繪一幀，解決放開滑鼠才刷新的卡頓問題
         static bool s_isRenderingInSize = false;
-        if (!s_isRenderingInSize && g_pd3dDevice != nullptr)
+        if (!s_isRenderingInSize && theApp.m_pD != nullptr)
         {
             s_isRenderingInSize = true;
             RenderOneFrame();
@@ -515,10 +508,10 @@ LRESULT WINAPI WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
 
 void RenderOneFrame()
 {
-    if (!g_pd3dDevice || !g_pSwapChain)
+    if (!theApp.m_pD || !theApp.m_pSC)
         return;
 
-    if (g_SwapChainOccluded && g_pSwapChain->Present(0, DXGI_PRESENT_TEST) == DXGI_STATUS_OCCLUDED)
+    if (g_SwapChainOccluded && theApp.m_pSC->Present(0, DXGI_PRESENT_TEST) == DXGI_STATUS_OCCLUDED)
         return;
     g_SwapChainOccluded = false;
 
@@ -526,10 +519,10 @@ void RenderOneFrame()
     if (g_ResizeWidth != 0 && g_ResizeHeight != 0)
     {
         theApp.CleanupRenderTarget();
-        g_pSwapChain->ResizeBuffers(0, g_ResizeWidth, g_ResizeHeight, DXGI_FORMAT_UNKNOWN, 0);
+        theApp.m_pSC->ResizeBuffers(0, g_ResizeWidth, g_ResizeHeight, DXGI_FORMAT_UNKNOWN, 0);
         g_ResizeWidth = g_ResizeHeight = 0; // 記得重置為 0，避免每幀重複重建！
         theApp.CreateRenderTarget();
-        g_mainRenderTargetView = theApp.g_mainRenderTargetView;
+        g_mainRenderTargetView = theApp.m_pMainView;
     }
 
     ImGui_ImplDX11_NewFrame();
@@ -934,16 +927,16 @@ void RenderOneFrame()
 
     ImGui::Render();
     const float clear_color_with_alpha[] = {0.0f, 0.0f, 0.0f, 0.0f};
-    g_pd3dDeviceContext->OMSetRenderTargets(1, &g_mainRenderTargetView, nullptr);
-    g_pd3dDeviceContext->ClearRenderTargetView(g_mainRenderTargetView, clear_color_with_alpha);
+    theApp.m_pDC->OMSetRenderTargets(1, &g_mainRenderTargetView, nullptr);
+    theApp.m_pDC->ClearRenderTargetView(g_mainRenderTargetView, clear_color_with_alpha);
     ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
 
-    HRESULT hr = g_pSwapChain->Present(1, 0);
+    HRESULT hr = theApp.m_pSC->Present(1, 0);
     g_SwapChainOccluded = (hr == DXGI_STATUS_OCCLUDED);
 
     if (g_pendingReloadIdx != -1)
     {
-        gFUD.ReloadFolder(g_pd3dDevice, &gRes, g_pendingReloadIdx);
+        gFUD.ReloadFolder(theApp.m_pD, &gRes, g_pendingReloadIdx);
         g_pendingReloadIdx = -1;
     }
 
