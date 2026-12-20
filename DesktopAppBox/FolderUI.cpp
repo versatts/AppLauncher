@@ -6,9 +6,7 @@
 #include <thread>
 #include "ResLoader.h"
 #include "FontPreview.h"
-#include "DragGhost.h"
 #include "CustomUI.h"
-static ImGuiDragGhost s_dragGhost;
 // 來自 main.cpp：檔案拖入/拖出功能總開關
 extern AppConfig gCfg;
 extern ResLoader gRes;
@@ -351,15 +349,6 @@ GridLayout FolderUI::CalcGridLayout(bool bShowText, size_t itemCount)
                     bool bCustomIcon = app.sCustomIconPath.length();
                     s_dragOutLnkPath = bCustomIcon ? app.sCustomIconPath : app.sLnkPath;
 
-                    // 🟢 直接用 ImGui 引擎渲染出與視窗內 100% 同款的拖曳懸浮框！
-                    s_dragGhost.ShowFromImGui(
-                        theApp.m_pD,
-                        theApp.m_pDC,
-                        (ImTextureID)app.iconSrv,
-                        bCustomIcon ? u8"自定义图标" : app.sDisplay,
-                        true // true = 顯示「移除: xxx」，false = 顯示「移動: xxx」
-                    );
-
                     ImGui::PopID();
                     return;
                 }
@@ -367,7 +356,7 @@ GridLayout FolderUI::CalcGridLayout(bool bShowText, size_t itemCount)
 
             ImGui::EndDragDropSource();
         }
-
+#if 0//默认的dragdrop效果及实现
         // 2. 接收目標 (Target)
         if (ImGui::BeginDragDropTarget())
         {
@@ -378,6 +367,41 @@ GridLayout FolderUI::CalcGridLayout(bool bShowText, size_t itemCount)
             }
             ImGui::EndDragDropTarget();
         }
+#else
+        // 2. 接收目標 (Target)
+        if (ImGui::BeginDragDropTarget())
+        {
+            ImGuiDragDropFlags acceptFlags = ImGuiDragDropFlags_AcceptNoDrawDefaultRect | ImGuiDragDropFlags_AcceptBeforeDelivery;
+            if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("APP_GRID_ITEM", acceptFlags))
+            {
+                int from = *(const int*)payload->Data;
+                int to = (int)itemIdx;
+                if (from != to)
+                {
+                    ImVec2 itemMin = ImGui::GetItemRectMin();
+                    ImVec2 itemMax = ImGui::GetItemRectMax();
+
+                    // 網格每個格子左右各有 g.itemSpacingX 間距，相鄰兩格縫隙總寬為 g.itemSpacingX * 2.0f
+                    float barW = g.itemSpacingX;
+                    ImU32 dropCol = ImGui::GetColorU32(ImGuiCol_DragDropTarget);
+
+                    ImVec2 rectMin = (from < to)
+                        ? ImVec2(itemMax.x + g.itemSpacingX - barW * 0.5f, itemMin.y)
+                        : ImVec2(itemMin.x - g.itemSpacingX - barW * 0.5f, itemMin.y);
+                    ImVec2 rectMax = ImVec2(rectMin.x + barW, itemMax.y);
+
+                    ImGui::GetWindowDrawList()->AddRectFilled(rectMin, rectMax, dropCol);
+
+                    if (payload->IsDelivery())
+                    {
+                        moveFrom = from;
+                        moveTo = to;
+                    }
+                }
+            }
+            ImGui::EndDragDropTarget();
+        }
+#endif
 
         // 3. 若處於編輯態，在圖示下方直接渲染 InputText
         if (g.bShowText && isEditing)
@@ -878,12 +902,10 @@ void FolderUI::Render(HWND hwnd, FolderUIData& fud)
             if (::GetAsyncKeyState(VK_ESCAPE) & 0x8000)
             {
                 s_dragOutArmed = false; // ESC：取消，不做任何事
-                s_dragGhost.Hide();
             }
             else if (!(::GetAsyncKeyState(VK_LBUTTON) & 0x8000)) // 左鍵已鬆開
             {
                 s_dragOutArmed = false;
-                s_dragGhost.Hide();
 
                 POINT pt;
                 ::GetCursorPos(&pt);
@@ -896,24 +918,28 @@ void FolderUI::Render(HWND hwnd, FolderUIData& fud)
                     // ===== 拖回視窗內鬆開：視為普通排序，移到鬆開點所在格子 =====
                     if (s_dragOutFromIdx >= 0 && s_dragOutFromIdx < (int)fud.gpvApp->size())
                     {
-                        // 子視窗絕對座標 = 客戶區座標（主視口 Pos 為 0,0）
+                        // GetCursorPos + ScreenToClient 得到的是主視窗客戶區座標，
+                        // 與 ImGui::GetWindowPos()（主視口 Pos 為 0,0）同座標系，再補上內容滾動量
                         ImVec2 winPos = ImGui::GetWindowPos();
-                        float lx = (float)pt.x - winPos.x;
-                        float ly = (float)pt.y - winPos.y;
+                        float lx = (float)pt.x - winPos.x + ImGui::GetScrollX();
+                        float ly = (float)pt.y - winPos.y + ImGui::GetScrollY();
 
+                        // 與上方渲染 targetX / targetY 的步長公式完全一致（* 2.0f）
                         float baseX = g.dynamicPadding;
-                        float stepX = g.btnSize.x + g.itemSpacingX;
-                        float stepY = g.totalCellHeight + g.itemSpacingY;
+                        float baseY = g.startPos.y;
+                        float stepX = g.btnSize.x + g.itemSpacingX * 2.0f;
+                        float stepY = g.totalCellHeight + g.itemSpacingY * 2.0f;
 
-                        // 四捨五入到最近的格子（負值一律夾到 0）
-                        int col = (int)((lx - baseX) / stepX + 0.5f);
-                        int row = (int)((ly - g.startPos.y) / stepY + 0.5f);
+                        // 直接用 floor 判定落入哪一格（避免負值截斷為 0 前的偏移誤差）
+                        int col = (int)floorf((lx - baseX) / stepX);
+                        int row = (int)floorf((ly - baseY) / stepY);
                         if (col < 0) col = 0;
                         if (row < 0) row = 0;
                         if (col > g.maxItemsPerRow - 1) col = g.maxItemsPerRow - 1;
 
                         int to = row * g.maxItemsPerRow + col;
-                        if (to > (int)fud.gpvApp->size() - 1) to = (int)fud.gpvApp->size() - 1;
+                        int maxIdx = (int)fud.gpvApp->size() - 1;
+                        if (to > maxIdx) to = maxIdx;
 
                         MoveAppElement(*fud.gpvApp, s_dragOutFromIdx, to);
                     }
@@ -943,23 +969,10 @@ void FolderUI::Render(HWND hwnd, FolderUIData& fud)
                 if (isInsideWindow)
                 {
                     // 🟢 游標移回視窗內：隱藏桌面懸浮窗（或改用 false 顯示原本的「移動」樣式）
-                    s_dragGhost.Hide();
                 }
                 else
                 {
                     // 🟢 游標在視窗外：若尚未顯示則重新顯示，並更新跟隨位置
-                    if (!s_dragGhost.m_isVisible && s_dragOutFromIdx >= 0 && s_dragOutFromIdx < (int)fud.gpvApp->size())
-                    {
-                        const auto& dragApp = (*fud.gpvApp)[s_dragOutFromIdx];
-                        s_dragGhost.ShowFromImGui(
-                            theApp.m_pD,
-                            theApp.m_pDC,
-                            (ImTextureID)dragApp.iconSrv,
-                            dragApp.sDisplay,
-                            true // 視窗外紅色提示
-                        );
-                    }
-                    s_dragGhost.UpdatePosition();
                 }
             }
         }

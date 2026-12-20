@@ -29,6 +29,11 @@
 #include <imgui_internal.h>
 
 #include "Hook.h"
+
+#include <shlobj.h>
+#include <objbase.h>
+#pragma comment(lib, "ole32.lib")
+
 // 在全域宣告一組變數用來保存最後一刻的視窗幾何資訊
 static int g_FinalWinX = 0, g_FinalWinY = 0, g_FinalWinW = 0, g_FinalWinH = 0;
 static bool g_HasFinalGeometry = false;
@@ -287,6 +292,47 @@ void AppRemoveDragOutItem(const std::wstring& lnkPath)
     g_pendingReloadIdx = gTabUI.m_Idx;
 }
 
+static bool CreateShortcutForTarget(const std::wstring& targetPath, const std::wstring& lnkPath, bool isDirectory)
+{
+    IShellLinkW* pShellLink = nullptr;
+    HRESULT hr = ::CoCreateInstance(
+        CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER,
+        IID_IShellLinkW, reinterpret_cast<void**>(&pShellLink)
+    );
+    if (FAILED(hr) || !pShellLink)
+        return false;
+
+    pShellLink->SetPath(targetPath.c_str());
+
+    if (isDirectory)
+    {
+        // 資料夾捷徑：工作目錄直接設為該資料夾本身，不指定 exe 圖示（由系統與 LoadHighestResIconSRV 自動套用資料夾圖示）
+        pShellLink->SetWorkingDirectory(targetPath.c_str());
+    }
+    else
+    {
+        // .exe 捷徑：工作目錄設為執行檔所在目錄，並指定使用自身第 0 個圖示
+        size_t lastSlash = targetPath.find_last_of(L"\\/");
+        if (lastSlash != std::wstring::npos)
+        {
+            std::wstring workDir = targetPath.substr(0, lastSlash);
+            pShellLink->SetWorkingDirectory(workDir.c_str());
+        }
+        pShellLink->SetIconLocation(targetPath.c_str(), 0);
+    }
+
+    bool ok = false;
+    IPersistFile* pPersistFile = nullptr;
+    if (SUCCEEDED(pShellLink->QueryInterface(IID_IPersistFile, reinterpret_cast<void**>(&pPersistFile))) && pPersistFile)
+    {
+        ok = SUCCEEDED(pPersistFile->Save(lnkPath.c_str(), TRUE));
+        pPersistFile->Release();
+    }
+
+    pShellLink->Release();
+    return ok;
+}
+
 static void HandleDropFiles(HDROP hDrop)
 {
     // 總開關關閉時直接忽略
@@ -332,6 +378,42 @@ static void HandleDropFiles(HDROP hDrop)
         if (::DragQueryFileW(hDrop, i, &srcPath[0], len + 1) == 0) continue;
         srcPath.resize(len);
 
+        // 先檢查是否為資料夾（必須放在 srcPath.size() < 4 之前，避免像 D:\ 或短資料夾名被跳過）
+        DWORD attr = ::GetFileAttributesW(srcPath.c_str());
+        if (attr != INVALID_FILE_ATTRIBUTES && (attr & FILE_ATTRIBUTE_DIRECTORY))
+        {
+            // 去掉路徑尾端多餘的反斜線（保留磁碟根目錄如 "D:" 的盤符字元）
+            std::wstring cleanPath = srcPath;
+            while (cleanPath.size() > 2 && (cleanPath.back() == L'\\' || cleanPath.back() == L'/'))
+            {
+                cleanPath.pop_back();
+            }
+
+            size_t lastSlash = cleanPath.find_last_of(L"\\/");
+            std::wstring folderName = (lastSlash == std::wstring::npos) ? cleanPath : cleanPath.substr(lastSlash + 1);
+
+            // 若拖入的是磁碟根目錄（如 D:\），將冒號替換掉以免檔名非法
+            for (wchar_t& ch : folderName)
+            {
+                if (ch == L':' || ch == L'\\' || ch == L'/')
+                    ch = L'_';
+            }
+
+            if (!folderName.empty())
+            {
+                WCHAR prefix[8];
+                swprintf_s(prefix, L"%04d-", nextPrefix);
+                std::wstring dstPath = targetDir + L"\\" + prefix + folderName + L".lnk";
+
+                if (CreateShortcutForTarget(srcPath, dstPath, true))
+                {
+                    copiedAny = true;
+                    ++nextPrefix;
+                }
+            }
+            continue;
+        }
+
         if (srcPath.size() < 4) continue;
         const wchar_t* ext = srcPath.c_str() + srcPath.size() - 4;
 
@@ -361,6 +443,25 @@ static void HandleDropFiles(HDROP hDrop)
                 {
                     copiedAny = true;
                 }
+            }
+        }
+        else if (_wcsicmp(ext, L".exe") == 0)
+        {
+            size_t lastSlash = srcPath.find_last_of(L"\\/");
+            std::wstring fileName = (lastSlash == std::wstring::npos) ? srcPath : srcPath.substr(lastSlash + 1);
+
+            // 將副檔名從 .exe 換成 .lnk
+            size_t dot = fileName.find_last_of(L'.');
+            std::wstring stem = (dot != std::wstring::npos) ? fileName.substr(0, dot) : fileName;
+
+            WCHAR prefix[8];
+            swprintf_s(prefix, L"%04d-", nextPrefix);
+            std::wstring dstPath = targetDir + L"\\" + prefix + stem + L".lnk";
+
+            if (CreateShortcutForTarget(srcPath, dstPath, false))
+            {
+                copiedAny = true;
+                ++nextPrefix;
             }
         }
     }
