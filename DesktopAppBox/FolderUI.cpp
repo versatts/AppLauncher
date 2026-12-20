@@ -285,20 +285,6 @@ GridLayout FolderUI::CalcGridLayout(bool bShowText, size_t itemCount)
         else if (clicked)
         {
             s_editingIdx = -1;
-#if 0
-            const wchar_t* pArgs = (app.exeArgsBuf != L'\0') ? app.exeArgsBuf : nullptr;
-            const wchar_t* pSlash = wcsrchr(app.exePathBuf, L'\\');
-            if (pSlash)
-            {
-                std::wstring workDir(app.exePathBuf, pSlash - app.exePathBuf);
-
-                ShellExecuteW(hwnd, L"open", app.sLnkPath.c_str(), pArgs, workDir.c_str(), SW_SHOW);
-            }
-            else
-            {
-                ShellExecuteW(hwnd, L"open", app.exePathBuf, pArgs, nullptr, SW_SHOW);
-            }
-#endif
             // 1. 在主執行緒安全複製字串（注意：判斷第一個字元是否為 L'\0' 需加上）
             std::wstring args = (app.exeArgsBuf[0] != L'\0') ? app.exeArgsBuf : L"";
             std::wstring targetPath;
@@ -362,14 +348,15 @@ GridLayout FolderUI::CalcGridLayout(bool bShowText, size_t itemCount)
                     ImGui::EndDragDropSource();
                     s_dragOutArmed = true;
                     s_dragOutFromIdx = (int)itemIdx;
-                    s_dragOutLnkPath = app.sLnkPath;
+                    bool bCustomIcon = app.sCustomIconPath.length();
+                    s_dragOutLnkPath = bCustomIcon ? app.sCustomIconPath : app.sLnkPath;
 
                     // 🟢 直接用 ImGui 引擎渲染出與視窗內 100% 同款的拖曳懸浮框！
                     s_dragGhost.ShowFromImGui(
                         theApp.m_pD,
                         theApp.m_pDC,
                         (ImTextureID)app.iconSrv,
-                        app.sDisplay,
+                        bCustomIcon ? u8"自定义图标" : app.sDisplay,
                         true // true = 顯示「移除: xxx」，false = 顯示「移動: xxx」
                     );
 
@@ -497,6 +484,7 @@ GridLayout FolderUI::CalcGridLayout(bool bShowText, size_t itemCount)
             if (attr != INVALID_FILE_ATTRIBUTES && !(attr & FILE_ATTRIBUTE_DIRECTORY))
             {
                 ::MoveFileExW(oldIcon.c_str(), newIcon.c_str(), 0);
+                app.sCustomIconPath = newIcon;
             }
         }
 

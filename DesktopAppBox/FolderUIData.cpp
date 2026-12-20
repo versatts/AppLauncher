@@ -236,10 +236,9 @@ void FolderUIData::MakeOneFolder(ID3D11Device* pd3dDevice, ResLoader* pRL, std::
         item.sLnkPath = path;
 
         // 不論 .url 還是 .lnk，最先嘗試同名 .ico 覆蓋圖標
-        std::wstring sIcon;
-        if (CheckSpecificIcon(path, sIcon))
+        if (CheckSpecificIcon(path, item.sCustomIconPath))
         {
-            wcsncpy_s(iconPath, sIcon.c_str(), INTERNET_MAX_URL_LENGTH);
+            wcsncpy_s(iconPath, item.sCustomIconPath.c_str(), INTERNET_MAX_URL_LENGTH);
             resolved = true;
         }
 

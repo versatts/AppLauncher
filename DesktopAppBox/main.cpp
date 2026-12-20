@@ -257,25 +257,33 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
 extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
 void AppRemoveDragOutItem(const std::wstring& lnkPath)
 {
-    if (lnkPath.empty()) return;
-    ::DeleteFileW(lnkPath.c_str());
-    size_t slash = lnkPath.find_last_of(L"/");
-    size_t dot = lnkPath.find_last_of(L'.');
-    if (slash != std::wstring::npos && dot != std::wstring::npos && dot > slash)
-    {
-        std::wstring stem = lnkPath.substr(slash + 1, dot - slash - 1);
-        std::wstring dir = lnkPath.substr(0, slash);
-        const wchar_t* iconExts[] = { L".png", L".ico" };
-        for (const wchar_t* e : iconExts)
-        {
-            std::wstring icon = dir + L"\\" + stem + e;
-                DWORD attr = ::GetFileAttributesW(icon.c_str());
-            if (attr != INVALID_FILE_ATTRIBUTES && !(attr & FILE_ATTRIBUTE_DIRECTORY))
-            {
-                ::DeleteFileW(icon.c_str());
-            }
-        }
-    }
+    if (lnkPath.empty())
+        return;
+    //bool bFindIcon = false;
+    //size_t slash = lnkPath.find_last_of(L"\\");
+    //size_t dot = lnkPath.find_last_of(L'.');
+    //if (slash != std::wstring::npos && dot != std::wstring::npos && dot > slash)
+    //{
+    //    std::wstring stem = lnkPath.substr(slash + 1, dot - slash - 1);
+    //    std::wstring dir = lnkPath.substr(0, slash);
+    //    const wchar_t* iconExts[] = { L".png", L".ico" };
+    //    for (const wchar_t* e : iconExts)
+    //    {
+    //        std::wstring icon = dir + L"\\" + stem + e;
+    //            DWORD attr = ::GetFileAttributesW(icon.c_str());
+    //        if (attr != INVALID_FILE_ATTRIBUTES && !(attr & FILE_ATTRIBUTE_DIRECTORY))
+    //        {
+    //            ::DeleteFileW(icon.c_str());
+    //            bFindIcon = true;
+    //        }
+    //    }
+    //}
+
+    //if (!bFindIcon)
+    //{
+        ::DeleteFileW(lnkPath.c_str());
+    //}
+
     g_pendingReloadIdx = gTabUI.m_Idx;
 }
 
